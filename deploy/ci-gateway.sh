@@ -19,8 +19,7 @@ python3 - "$archive" "$version" <<'PY'
 import pathlib, sys, tarfile
 archive, version = sys.argv[1:]
 destination = pathlib.Path('/opt/xinli/releases') / version
-if destination.exists():
-    raise SystemExit('Release already exists. Use a new commit or ask an administrator to retry.')
+exists = destination.exists()
 with tarfile.open(archive, 'r:gz') as bundle:
     total = 0
     for member in bundle.getmembers():
@@ -33,7 +32,14 @@ with tarfile.open(archive, 'r:gz') as bundle:
         total += member.size
         if total > 209715200:
             raise SystemExit('Expanded release too large')
-    destination.mkdir(parents=True, mode=0o755)
-    bundle.extractall(destination, filter='data')
+    if exists:
+        for member in bundle.getmembers():
+            if member.isfile():
+                file = destination / member.name
+                if not file.is_file() or file.is_symlink() or file.read_bytes() != bundle.extractfile(member).read():
+                    raise SystemExit('Existing release differs from uploaded commit')
+    else:
+        destination.mkdir(parents=True, mode=0o755)
+        bundle.extractall(destination, filter='data')
 PY
 bash "/opt/xinli/releases/$version/deploy/deploy.sh" "$version"

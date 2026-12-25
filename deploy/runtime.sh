@@ -61,7 +61,12 @@ verify_release() {
         console.log("Database, HTTP, local-login and authentication checks passed.");
       } finally { await pool.end(); }
     })().catch(e => {console.error(e.message); process.exitCode=1;});'
-  compose "$release_env" exec -T nginx nginx -t
+  local ready=0
+  for attempt in {1..15}; do
+    if compose "$release_env" exec -T nginx nginx -t; then ready=1; break; fi
+    sleep 1
+  done
+  [[ $ready == 1 ]] || fail 'Nginx did not become ready.'
   local response
   response=$(mktemp)
   printf 'header = "X-AnyService-Authorization: Basic %s"\n' \
