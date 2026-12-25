@@ -1,0 +1,31 @@
+<import src="../../components/skeleton.wxml"/>
+<view class="wrap" style="--c:{{accent}};--s:{{soft}};--pressed:{{pressed}};--mark:{{mark}};--button:{{button}};--active:{{active}}">
+  <t-dialog visible="{{!!question}}" title="{{question.title}}" content="{{question.content}}" confirm-btn="{{question.confirmText}}" cancel-btn="取消" bind:confirm="acceptQuestion" bind:cancel="dismissQuestion"/>
+  <view wx:if="{{error}}" class="box status">
+    <view class="title">暂时无法加入</view><view class="sub mt">{{error}}</view>
+    <t-button custom-style="width:auto;margin:0" variant="text" theme="primary" bind:tap="reload">重试</t-button>
+  </view>
+  <template wx:elif="{{!preview}}" is="skeleton" data="{{scene:'join'}}"/>
+  <block wx:else>
+    <view class="box invitation">
+      <view class="sub">{{preview.owner}} 邀请你一起完成</view>
+      <image class="join-cover" src="/assets/{{preview.kind}}.png" mode="aspectFill"/>
+      <view class="focus-title">{{preview.title}}</view>
+      <view class="sub tight">{{dateText}}</view>
+      <view class="note">{{preview.waiting?'申请已提交，等待发起人同意。':'填写昵称后提交申请。加入前只有发起人能看到你的昵称和头像。'}}</view>
+    </view>
+    <view class="box row" bindtap="profile" hover-class="tap" aria-role="button">
+      <t-avatar wx:if="{{self.avatar}}" size="40px" image="{{self.avatar}}"/>
+      <view wx:else class="avatar-fallback"><t-icon name="user" size="21px"/></view>
+      <view class="grow indent"><view class="bold ellipsis">{{self.hasProfile?self.name:'填写昵称'}}</view></view>
+      <view class="quiet">编辑<t-icon name="chevron-right" size="16px"/></view>
+    </view>
+    <view class="mt primary-action">
+      <t-button custom-style="width:100%;margin:0" wx:if="{{preview.waiting}}" block theme="primary" loading="{{checking}}" disabled="{{checking}}" bind:tap="progress">查看申请进度</t-button>
+      <t-button custom-style="width:100%;margin:0" wx:elif="{{!self.hasProfile}}" block theme="primary" bind:tap="profile">先填写昵称</t-button>
+      <t-button custom-style="width:100%;margin:0" wx:else block loading="{{submitting}}" disabled="{{submitting}}" theme="primary" bind:tap="apply">申请加入计划</t-button>
+    </view>
+    <t-button custom-style="width:100%;margin:0" wx:if="{{preview.waiting}}" block variant="text" bind:tap="withdraw">撤回申请</t-button>
+  </block>
+  <t-button custom-style="width:100%;margin:0" block variant="text" bind:tap="home">返回首页</t-button>
+</view>

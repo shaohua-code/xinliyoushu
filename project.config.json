@@ -1,0 +1,55 @@
+{
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "uglifyFileName": false,
+    "enhance": true,
+    "packNpmRelationList": [],
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "useCompilerPlugins": false,
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "uploadWithSourceMap": false,
+    "compileWorklet": false,
+    "packNpmManually": false,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "condition": false
+  },
+  "compileType": "miniprogram",
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [
+      {
+        "value": ".zip",
+        "type": "suffix"
+      },
+      {
+        "value": ".md",
+        "type": "suffix"
+      },
+      {
+        "value": ".html",
+        "type": "suffix"
+      },
+      {
+        "value": ".psd",
+        "type": "suffix"
+      },
+      {
+        "value": ".bak",
+        "type": "suffix"
+      }
+    ],
+    "include": []
+  },
+  "appid": "wxa5d03bb4281cd52b",
+  "editorSetting": {},
+  "miniprogramRoot": "miniprogram/",
+  "projectname": "xinli-wechat"
+}

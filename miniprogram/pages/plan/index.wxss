@@ -1,0 +1,22 @@
+.plan-date { display: flex; margin: 0 0 -8px; }
+.plan-note { color: var(--note); margin-top: 12px; white-space: pre-wrap; }
+.members { margin-top: 12px; }
+.plan-actions { gap: var(--gap); margin-top: 16px; }
+.plan-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 6px;
+  font-weight: 500;
+  border: 1rpx solid var(--line);
+  border-radius: 12px;
+  color: var(--note);
+  background: #F1F3F6;
+}
+.invite-busy { opacity: 0.62; }
+.invite { background: var(--s); color: var(--c); }
+.plan-progress { width: 48%; max-width: 192px; font-variant-numeric: tabular-nums; }
+.invite-card { margin: 16px 0; background: var(--canvas); border: 1rpx solid var(--line); border-radius: 12px; padding: 12px; }
+
+.plan-work { margin-top: 14px; }

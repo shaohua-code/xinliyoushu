@@ -1,0 +1,18 @@
+{
+  "navigationBarTitleText": "心里有数",
+  "usingComponents": {
+    "t-dialog": "/miniprogram_npm/tdesign-miniprogram/dialog/dialog",
+    "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
+    "t-input": "/miniprogram_npm/tdesign-miniprogram/input/input",
+    "t-checkbox": "/miniprogram_npm/tdesign-miniprogram/checkbox/checkbox",
+    "t-avatar": "/miniprogram_npm/tdesign-miniprogram/avatar/avatar",
+    "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
+    "t-tab-bar": "/miniprogram_npm/tdesign-miniprogram/tab-bar/tab-bar",
+    "t-tab-bar-item": "/miniprogram_npm/tdesign-miniprogram/tab-bar-item/tab-bar-item",
+    "t-avatar-group": "/miniprogram_npm/tdesign-miniprogram/avatar-group/avatar-group",
+    "xl-when": "/components/when/index",
+    "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon",
+    "t-textarea": "/miniprogram_npm/tdesign-miniprogram/textarea/textarea"
+  },
+  "enablePullDownRefresh": true
+}

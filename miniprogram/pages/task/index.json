@@ -1,0 +1,16 @@
+{
+  "navigationBarTitleText": "待办详情",
+  "usingComponents": {
+    "t-dialog": "/miniprogram_npm/tdesign-miniprogram/dialog/dialog",
+    "t-input": "/miniprogram_npm/tdesign-miniprogram/input/input",
+    "t-cell": "/miniprogram_npm/tdesign-miniprogram/cell/cell",
+    "t-checkbox": "/miniprogram_npm/tdesign-miniprogram/checkbox/checkbox",
+    "t-textarea": "/miniprogram_npm/tdesign-miniprogram/textarea/textarea",
+    "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
+    "t-avatar": "/miniprogram_npm/tdesign-miniprogram/avatar/avatar",
+    "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
+    "xl-when": "/components/when/index",
+    "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon"
+  },
+  "enablePullDownRefresh": true
+}

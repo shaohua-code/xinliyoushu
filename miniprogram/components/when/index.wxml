@@ -1,0 +1,36 @@
+<view class="when-control">
+  <view wx:if="{{compact}}" class="date-trigger" bindtap="open" aria-role="button" aria-label="{{label + displayText}}" hover-class="tap">
+    <t-icon name="{{mode === 'time' ? 'time' : 'calendar'}}" size="17px"/>{{displayText}}<t-icon name="chevron-down" size="15px"/>
+  </view>
+  <t-cell wx:else title="{{label || (mode === 'time' ? '时间' : '日期')}}" note="{{displayText}}" hover arrow bind:click="open"/>
+  <view wx:if="{{clockVisible}}" class="when-layer when-clock" style="{{accent ? '--c:' + accent : ''}}">
+    <t-picker use-popup="{{false}}" title="设置时间" value="{{clockValue}}" visible-item-count="{{3}}" cancel-btn="取消" confirm-btn="确定" bind:confirm="confirmClock" bind:cancel="closeClock">
+      <t-picker-item options="{{hours}}"/>
+      <t-picker-item options="{{minutes}}"/>
+      <view slot="footer" class="when-clear">
+        <t-button custom-style="width:100%;margin:0" block theme="primary" size="small" variant="text" bind:tap="clearClock">设为全天</t-button>
+      </view>
+    </t-picker>
+  </view>
+</view>
+<root-portal wx:if="{{mounted || calMounted}}">
+  <view class="when-layer" style="{{accent ? '--c:' + accent : ''}}">
+    <t-date-time-picker
+      wx:if="{{mounted}}"
+      title="{{label || (mode === 'time' ? '选择时间' : '选择日期')}}"
+      mode="{{wheelMode}}" value="{{selected}}" format="{{format}}"
+      start="{{min}}" end="{{max}}" popup-props="{{popupProps}}"
+      visible="{{visible}}" auto-close="{{true}}" confirm-btn="确定"
+      bind:confirm="confirm" bind:cancel="hide" bind:close="close">
+      <view wx:if="{{mode === 'time'}}" slot="footer" class="when-clear">
+        <t-button custom-style="width:100%;margin:0" block theme="primary" variant="text" shape="round" bind:tap="clearTime">设为全天</t-button>
+      </view>
+    </t-date-time-picker>
+    <t-calendar
+      wx:if="{{calMounted}}"
+      visible="{{calVisible}}" title="{{label || '选择日期'}}" type="single"
+      use-popup switch-mode="month" min-date="{{calMin}}" max-date="{{calMax}}"
+      value="{{calValue}}" allow-same-day="{{true}}"
+      bind:change="calendarChange" bind:close="calendarClose"/>
+  </view>
+</root-portal>

@@ -1,0 +1,20 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/community/index",
+    "pages/ai/index",
+    "pages/plan/index",
+    "pages/task/index",
+    "pages/join/index",
+    "pages/profile/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "心里有数",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#F7F8FA"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

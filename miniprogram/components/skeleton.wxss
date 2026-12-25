@@ -1,0 +1,57 @@
+/* Placeholders follow page geometry. Only opacity changes while the request is pending. */
+.skeleton { pointer-events: none; }
+.sk {
+  height: 12px;
+  border-radius: 6px;
+  background: #E8EDF2;
+  animation: sk-breathe 1.8s ease-in-out infinite;
+}
+@keyframes sk-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.56; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk { animation: none; }
+}
+.sk-heading { width: 76px; height: 14px; }
+.sk-main { width: 60%; height: 14px; }
+.sk-small { width: 48px; height: 10px; }
+.sk-date { width: 104px; }
+.sk-sub { width: 40%; height: 10px; margin-top: 10px; background: #EEF2F6; }
+.sk-center { margin-left: auto; margin-right: auto; }
+.sk-check, .sk-avatar { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+.sk-avatar { width: 44px; height: 44px; }
+.sk-day { height: 60px; width: 32px; margin: auto; border-radius: 14px; }
+.sk-banner { height: 68px; border-radius: var(--radius); }
+.sk-line { min-height: 68px; }
+.sk-line + .sk-line, .sk-line + .sk-tools, .sk-field + .sk-field { border-top: 1rpx solid var(--line); }
+.sk-tools { min-height: 52px; }
+.sk-filter { height: 44px; padding: 0 12px; }
+.sk-track { height: 6px; margin: 18px 0 6px; }
+.sk-plan-head { min-height: 60px; }
+.sk-button { height: 48px; border-radius: 12px; }
+.plan-actions .sk-button { height: 44px; }
+.sk-field { min-height: 48px; }
+.sk-field-title { min-height: 22px; }
+.skeleton .context { min-height: 20px; }
+.sk-bubble { margin-bottom: 16px; }
+.sk-field-input { height: 44px; margin: 16px 0 8px; }
+.sk-area, .sk-compose, .sk-privacy { border-radius: 10px; background: #F1F4F7; }
+.sk-area { height: 94px; margin-top: 14px; }
+.sk-note { height: 72px; }
+.sk-privacy { height: 64px; margin-top: 20px; }
+.sk-compose { height: 112px; }
+.sk-nav {
+  position: fixed;
+  z-index: 10;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  max-width: 600px;
+  height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--paper);
+  border-top: 1rpx solid var(--line);
+}
+.sk-nav-caption { width: 26px; height: 8px; margin: 5px auto 0; }

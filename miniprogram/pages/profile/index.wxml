@@ -1,0 +1,47 @@
+<import src="../../components/skeleton.wxml"/>
+<view class="wrap {{loadFailed ? '' : 'with-actions'}}" style="--c:{{accent}};--s:{{soft}};--pressed:{{pressed}};--mark:{{mark}};--button:{{button}};--active:{{active}}">
+  <template wx:if="{{loading}}" is="skeleton" data="{{scene:'profile'}}"/>
+  <view wx:elif="{{loadFailed}}" class="box status">
+    <view class="title">资料加载失败</view>
+    <t-button custom-style="width:auto;margin:0" theme="primary" variant="text" bind:tap="reload">重新加载</t-button>
+  </view>
+  <form wx:else bindsubmit="save">
+    <view class="box list">
+      <view class="row portrait">
+        <button class="avatar-button grow" open-type="chooseAvatar" bind:chooseavatar="choose" bind:error="chooseError" disabled="{{saving || processing}}" hover-class="tap" aria-label="{{preview?'更换头像':'选择微信头像'}}">
+          <view class="between">
+            <text>头像</text>
+            <view class="row avatar-value">
+              <view wx:if="{{processing}}" class="sk sk-avatar" aria-label="正在处理头像" aria-role="status"/>
+              <image wx:elif="{{preview}}" class="photo" src="{{preview}}" mode="aspectFill"/>
+              <block wx:else>
+                <text class="sub">选择微信头像</text>
+                <view class="avatar-fallback"><t-icon name="user" size="22px" color="{{accent}}"/></view>
+              </block>
+              <t-icon name="chevron-right" size="16px" color="var(--icon)"/>
+            </view>
+          </view>
+        </button>
+        <view wx:if="{{preview}}" class="quiet" bindtap="remove" hover-class="tap" aria-role="button">移除</view>
+      </view>
+      <label class="between nickname-row" for="nickname">
+        <text>昵称</text>
+        <input class="nickname grow indent" id="nickname" type="nickname" name="nickname" value="{{nickname}}" cursor-color="{{accent}}" placeholder="点此填写微信昵称" placeholder-class="nickname-placeholder" maxlength="{{20}}" disabled="{{saving}}" bindinput="input" bindchange="input" bindblur="input" bindnicknamereview="review" confirm-type="done"/>
+      </label>
+      <view wx:if="{{nameIssue}}" class="sub danger name-error">{{nameIssue}}</view>
+    </view>
+    <view class="between notice">
+      <view class="quiet" bindtap="toggleAudience" hover-class="tap" aria-role="button" aria-expanded="{{showAudience}}">
+        <t-icon name="https" size="14px"/>资料可见范围<t-icon name="{{showAudience?'chevron-up':'chevron-down'}}" size="14px"/>
+      </view>
+      <view class="quiet" bindtap="privacy" hover-class="tap" aria-role="button">隐私保护指引<t-icon name="chevron-right" size="14px"/></view>
+    </view>
+    <view wx:if="{{showAudience}}" class="sub audience">申请时，只有发起人能看到你的昵称和头像。加入后，计划成员也能看到。你发出邀请时，收到分享卡片的人可见你的昵称。</view>
+    <view wx:if="{{failure}}" class="sub danger">{{failure}}</view>
+    <view class="actions">
+      <view class="action"><t-button custom-style="width:100%;margin:0" block disabled="{{saving}}" bind:tap="cancel">取消</t-button></view>
+      <view class="action"><t-button custom-style="width:100%;margin:0" type="submit" block theme="primary" loading="{{saving}}" disabled="{{processing || saving}}">{{saving ? '正在保存' : '保存资料'}}</t-button></view>
+    </view>
+  </form>
+  <canvas type="2d" id="portraitCanvas" class="portrait-canvas" aria-hidden="{{true}}"></canvas>
+</view>

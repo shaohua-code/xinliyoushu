@@ -1,0 +1,17 @@
+{
+  "navigationBarTitleText": "AI 拆计划",
+  "usingComponents": {
+    "t-dialog": "/miniprogram_npm/tdesign-miniprogram/dialog/dialog",
+    "t-textarea": "/miniprogram_npm/tdesign-miniprogram/textarea/textarea",
+    "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
+    "t-input": "/miniprogram_npm/tdesign-miniprogram/input/input",
+    "t-checkbox": "/miniprogram_npm/tdesign-miniprogram/checkbox/checkbox",
+    "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
+    "t-loading": "/miniprogram_npm/tdesign-miniprogram/loading/loading",
+    "t-calendar": "/miniprogram_npm/tdesign-miniprogram/calendar/calendar",
+    "t-picker": "/miniprogram_npm/tdesign-miniprogram/picker/picker",
+    "t-picker-item": "/miniprogram_npm/tdesign-miniprogram/picker-item/picker-item",
+    "xl-when": "/components/when/index",
+    "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon"
+  }
+}

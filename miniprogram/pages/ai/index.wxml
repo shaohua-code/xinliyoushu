@@ -1,0 +1,221 @@
+<import src="../../components/skeleton.wxml"/>
+<view class="wrap {{(loading ? openingDraft : !error && hasActions) ? 'with-actions' : ''}}" style="--c:{{accent}};--s:{{soft}};--pressed:{{pressed}};--mark:{{mark}};--button:{{button}};--active:{{active}}">
+  <t-dialog visible="{{!!question}}" title="{{question.title}}" content="{{question.content}}" confirm-btn="{{question.confirmText}}" cancel-btn="取消" bind:confirm="acceptQuestion" bind:cancel="dismissQuestion"/>
+  <template wx:if="{{loading}}" is="skeleton" data="{{scene:openingDraft ? 'draft' : 'ai'}}"/>
+  <view wx:elif="{{error}}" class="box status"><view>{{error}}</view><t-button custom-style="width:auto;margin:0" theme="primary" variant="text" bind:tap="loadDraft">重新加载</t-button></view>
+  <block wx:elif="{{!job}}">
+    <view class="between prompt"><text class="big">想做点什么？</text></view>
+    <view class="box composer">
+      <t-textarea cursor-color="{{accent}}" value="{{text}}" placeholder="比如，周六约朋友去湖边露营…" data-key="text" bind:change="input" maxlength="{{600}}" autosize="{{ {minHeight:92,maxHeight:200} }}" cursor-spacing="{{72}}" indicator/>
+      <view class="mt primary-action"><t-button custom-style="width:100%;margin:0" theme="primary" block bind:tap="start" disabled="{{!text}}">开始安排</t-button></view>
+    </view>
+    <block wx:if="{{recent.length}}">
+      <view class="heading title">继续上次的安排</view>
+      <view class="box list">
+        <view wx:for="{{recent}}" wx:key="id" class="row item example" data-id="{{item.id}}" bindtap="resume" hover-class="tap">
+          <t-icon name="time" size="16px" color="{{accent}}"/><text class="grow ellipsis">{{item.title}}</text>
+          <text class="sub">{{item.status}}</text><t-icon name="chevron-right" size="15px"/>
+        </view>
+      </view>
+    </block>
+    <view class="between heading"><text class="title">参考示例</text><text class="sub">点击填入</text></view>
+    <view class="box list">
+      <view wx:for="{{examples}}" wx:key="*this" class="row item example" data-i="{{index}}" bindtap="example" hover-class="tap" aria-role="button">
+        <image class="sample" src="/assets/{{covers[index]}}.png" mode="aspectFill" aria-hidden="{{true}}"/>
+        <view class="grow ellipsis">{{item}}</view>
+        <t-icon name="arrow-up" size="15px" color="var(--icon)"/>
+      </view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="between conversation-heading">
+      <view class="grow">
+        <view class="big">{{job.status==='整理中'?'正在制定计划':job.status==='等你回答'?'补充安排':job.status==='确认草稿'?'待办已整理好':job.status}}</view>
+      </view>
+      <view wx:if="{{job.conversationId && job.status!=='确认草稿' && job.status!=='整理中'}}" class="quiet" bindtap="restart" hover-class="tap" aria-role="button">重新开始</view>
+      <view wx:else class="quiet" bindtap="drop" hover-class="tap" aria-role="button">取消拆解</view>
+    </view>
+    <view wx:if="{{!job.conversationId}}" class="bubble row" bindtap="toggleText" hover-class="tap" aria-role="button" aria-expanded="{{textExpanded}}">
+      <view class="grow {{textExpanded?'':'ellipsis'}}">{{job.text}}</view>
+      <t-icon wx:if="{{job.text.length>16}}" name="{{textExpanded?'chevron-up':'chevron-down'}}" size="15px"/>
+    </view>
+    <view wx:if="{{job.conversationId}}" class="conversation">
+      <view wx:for="{{conversationMessages}}" wx:key="id" class="message {{item.role==='user'?'mine':'ai'}}">
+        <view class="message-text">{{item.content}}</view>
+      </view>
+    </view>
+    <block wx:if="{{job.status==='整理中' && !job.conversationId}}">
+      <view class="sub mt">正在把你的想法整理成计划，稍后可在「计划」的「待处理」里查看。</view>
+      <template is="skeleton" data="{{scene:'generating'}}"/>
+      <view class="actions">
+        <view class="action"><t-button custom-style="width:100%;margin:0" theme="primary" bind:tap="home" block>稍后看</t-button></view>
+      </view>
+    </block>
+    <view wx:if="{{job.conversationId && (job.events.length || job.status==='整理中')}}" class="box trace">
+      <view class="row trace-head" bindtap="toggleEvents" hover-class="tap" aria-role="button" aria-expanded="{{showEvents}}">
+        <view class="trace-symbol"><t-loading wx:if="{{job.status==='整理中'}}" size="17px"/><t-icon wx:else name="ai" size="18px"/></view>
+        <view class="grow title">{{job.status==='整理中' ? (job.preview.count ? '正在编排' + (job.preview.kind==='tasks'?'待办':'问题') : latestEvent.title || '正在读取你的安排') : '处理记录'}}</view>
+        <text wx:if="{{job.status==='整理中'}}" class="sub">{{elapsed}}</text>
+        <text wx:elif="{{job.events.length}}" class="sub">{{job.events.length}} 条</text>
+        <t-icon name="{{showEvents?'chevron-up':'chevron-down'}}" size="16px" color="var(--muted)"/>
+      </view>
+      <view wx:if="{{showEvents}}" class="trace-body">
+        <view wx:for="{{job.events}}" wx:key="index" class="trace-line">
+          <view class="trace-point"><t-icon name="{{item.type==='search'?'search':item.type==='weather'?'cloud':item.type==='error'?'error-circle':item.type==='model'?'ai':item.type==='form'?'edit':'check'}}" size="15px"/></view>
+          <view class="grow"><view class="bold">{{item.title}}</view><view wx:if="{{item.detail}}" class="trace-detail">{{item.detail}}</view></view>
+        </view>
+      </view>
+      <view wx:if="{{job.status==='整理中' && job.preview}}" class="live-output">
+        <view wx:if="{{job.preview.overview}}" class="live-line">{{job.preview.overview}}</view>
+        <view wx:if="{{job.preview.count}}" class="sub tight">已拟好 {{job.preview.count}} {{job.preview.kind==='tasks'?'项待办':'个问题'}}</view>
+        <view class="live-line" wx:for="{{job.preview.items}}" wx:key="index">{{item}}</view>
+      </view>
+      <view wx:if="{{job.status==='整理中'}}" class="row trace-foot">
+        <text class="sub grow">离开后继续生成，可在「计划」的「待处理」里查看</text>
+        <t-button custom-style="width:auto;margin:0" size="small" variant="text" theme="primary" bind:tap="home">稍后看</t-button>
+      </view>
+    </view>
+    <view wx:if="{{job.status==='等你回答'}}" id="answer-start" class="box answer-box">
+      <view class="answer-heading">
+        <view class="answer-step">{{questionNumber}}</view>
+        <view class="grow">
+          <view class="title">{{formTitle}}</view>
+          <view class="sub tight">按你的情况选择，也可以自己填</view>
+        </view>
+      </view>
+      <view wx:for="{{formFields}}" wx:key="key" class="form-field">
+        <view class="answer-question">{{item.label}}{{item.optional?'（选填）':''}}</view>
+        <view wx:if="{{item.control==='select'}}" class="select-box">
+          <view class="between select-trigger" data-key="{{item.key}}" bindtap="toggleSelect" aria-role="button" aria-expanded="{{openSelect===item.key}}">
+            <text class="grow ellipsis">{{values[item.key] || '查看推荐选项'}}</text><t-icon name="{{openSelect===item.key?'chevron-up':'chevron-down'}}" size="16px"/>
+          </view>
+          <block wx:if="{{openSelect===item.key}}">
+            <view wx:for="{{item.options}}" wx:for-item="option" wx:key="value" class="between select-entry {{values[item.key]===option.value?'selected':''}}" data-key="{{item.key}}" data-value="{{option.value}}" bindtap="chooseField" hover-class="tap">
+              <text class="grow">{{option.label}}</text><t-icon wx:if="{{values[item.key]===option.value}}" name="check" size="16px"/>
+            </view>
+            <view class="between select-entry selected" data-key="{{item.key}}" bindtap="customField" hover-class="tap">自己输入<t-icon name="edit" size="16px"/></view>
+          </block>
+        </view>
+        <view wx:elif="{{item.options.length && item.control!=='duration'}}" class="answer-options">
+          <view wx:for="{{item.options}}" wx:for-item="option" wx:key="value" class="answer-option {{values[item.key]===option.value?'picked':''}}" data-key="{{item.key}}" data-value="{{option.value}}" bindtap="chooseField" aria-role="radio" aria-checked="{{values[item.key]===option.value}}" hover-class="tap">{{option.label}}</view>
+          <view wx:if="{{item.control==='options'}}" class="answer-option {{customFields[item.key]?'picked':''}}" data-key="{{item.key}}" bindtap="customField" aria-role="button" hover-class="tap"><t-icon name="edit" size="14px"/>自己输入</view>
+          <view wx:if="{{item.control==='date'}}" class="answer-option {{customFields[item.key]?'picked':''}}" data-key="{{item.key}}" bindtap="openCalendar" hover-class="tap" aria-role="button" aria-expanded="{{calendarField===item.key}}">
+            <t-icon name="calendar" size="16px"/>{{customFields[item.key] ? values[item.key] : '选日期'}}
+          </view>
+        </view>
+        <view wx:if="{{item.control==='duration'}}" class="between select-trigger select-box" data-key="{{item.key}}" bindtap="openDuration" aria-role="button" aria-expanded="{{durationField===item.key}}">
+          <text>{{values[item.key]?values[item.key]+' 天':'选择天数'}}</text><t-icon name="time" size="17px"/>
+        </view>
+        <view wx:elif="{{item.control==='date' && !item.options.length}}" class="between select-trigger select-box" data-key="{{item.key}}" bindtap="openCalendar" hover-class="tap" aria-role="button" aria-expanded="{{calendarField===item.key}}">
+          <text>{{values[item.key] || '选择日期'}}</text><t-icon name="calendar" size="16px"/>
+        </view>
+        <view wx:elif="{{item.control==='time'}}" class="answer-control">
+          <xl-when compact label="选择时间" placeholder="选择时间" accent="{{accent}}" mode="time" value="{{values[item.key] || ''}}" data-key="{{item.key}}" bind:change="answerPicker"/>
+        </view>
+        <view wx:elif="{{item.control==='number' || item.control==='input' || (item.control!=='date' && customFields[item.key])}}" class="field-input">
+          <t-input cursor-color="{{accent}}" type="{{item.control==='number'?'digit':'text'}}" value="{{values[item.key] || ''}}" maxlength="{{200}}" placeholder="{{item.placeholder || (item.control==='number'?'输入数字':'也可以自己输入')}}" data-key="{{item.key}}" bind:change="fieldInput"/>
+        </view>
+        <view wx:if="{{item.control==='date' && calendarField===item.key}}" class="field-picker">
+          <t-calendar title="选择日期" switch-mode="month" use-popup="{{false}}" min-date="{{calendarFloor}}" max-date="{{calendarMax}}" value="{{calendarValue}}" bind:select="calendarAnswer"/>
+        </view>
+        <view wx:if="{{item.control==='duration' && durationField===item.key}}" class="field-picker">
+          <t-picker value="{{chosenDays}}" title="出行天数" use-popup="{{false}}" bind:confirm="setDuration" bind:cancel="closeDuration">
+            <t-picker-item options="{{durations}}"/>
+          </t-picker>
+        </view>
+      </view>
+      <view class="form-field">
+        <view class="answer-question">其他补充（选填）</view>
+        <t-textarea cursor-color="{{accent}}" value="{{note}}" placeholder="还有想说明的可以写在这里" data-key="note" bind:change="input" maxlength="{{600}}" autosize="{{ {minHeight:56,maxHeight:120} }}" cursor-spacing="{{88}}"/>
+      </view>
+      <view class="actions">
+        <view class="action"><t-button custom-style="width:100%;margin:0" block bind:tap="home">稍后再答</t-button></view>
+        <view class="action"><t-button custom-style="width:100%;margin:0" theme="primary" block bind:tap="reply">提交并继续</t-button></view>
+      </view>
+    </view>
+    <view wx:elif="{{job.conversationId && job.status==='生成失败'}}" class="box">
+      <view class="sub">{{job.error}}</view>
+      <view wx:if="{{!job.expired}}" class="mt primary-action"><t-button custom-style="width:100%;margin:0" block theme="primary" bind:tap="confirm">重试这一步</t-button></view>
+      <t-button wx:if="{{job.rows.length}}" custom-style="width:100%;margin:0" block variant="text" bind:tap="backToDraft">回到调整前的草稿</t-button>
+    </view>
+    <view wx:elif="{{job.status==='生成失败' || job.status==='待生成'}}" class="box">
+      <view class="sub">{{job.error || '可以继续生成这份草稿'}}</view>
+      <view class="mt primary-action"><t-button custom-style="width:100%;margin:0" block theme="primary" bind:tap="confirm">重新生成</t-button></view>
+      <t-button custom-style="width:100%;margin:0" block variant="text" bind:tap="adjust">调整安排</t-button>
+    </view>
+    <view wx:elif="{{job.status==='等你补充' && !job.conversationId}}" class="box">
+      <view class="title">计划安排</view>
+      <view class="label">计划日期</view>
+      <view class="row choices">
+        <view wx:for="{{dates}}" wx:key="day" class="choice {{job.date===item.day?'picked':''}}" data-k="date" data-v="{{item.day}}" bindtap="choose" hover-class="tap" aria-role="radio" aria-checked="{{job.date===item.day}}">{{item.text}}</view>
+      </view>
+      <xl-when label="具体日期" accent="{{accent}}" mode="date" calendar start="{{today}}" value="{{job.date}}" data-key="date" bind:change="input"/>
+      <block wx:if="{{modes.length}}">
+        <t-input cursor-color="{{accent}}" label="参加人数" type="number" data-key="count" value="{{job.count}}" placeholder="选填" bind:change="input"/>
+        <t-input cursor-color="{{accent}}" label="预算（元）" type="digit" data-key="budget" value="{{job.budget}}" placeholder="选填" bind:change="input"/>
+        <view class="label">{{job.kind==='camp'?'打算在营地过夜吗？':job.kind==='trip'?'主要怎么出行？':'准备在哪里聚？'}}</view>
+        <view class="row choices">
+          <view wx:for="{{modes}}" wx:key="*this" class="choice {{item===job.mode?'picked':''}}" data-k="mode" data-v="{{item}}" bindtap="choose" hover-class="tap" aria-role="radio" aria-checked="{{item===job.mode}}">{{item}}</view>
+        </view>
+      </block>
+      <view class="actions"><view class="action"><t-button custom-style="width:100%;margin:0" block bind:tap="home">稍后再答</t-button></view><view class="action"><t-button custom-style="width:100%;margin:0" theme="primary" block bind:tap="confirm">确认并继续</t-button></view></view>
+    </view>
+    <view wx:elif="{{job.status==='确认草稿'}}" class="box">
+      <view id="draft-start"/>
+      <view class="title">确认计划草稿</view>
+      <view class="sub tight">{{count}} 项待办{{preparation?' · '+preparation:''}}</view>
+      <view wx:if="{{job.summary}}" class="plan-summary">{{job.summary}}</view>
+      <t-input cursor-color="{{accent}}" value="{{job.title}}" data-key="title" maxlength="{{60}}" label="计划名" bind:change="input"/>
+      <view class="between"><text class="sub">{{job.date}} {{job.mode}}</text><view wx:if="{{!job.conversationId}}" class="link" bindtap="revise" aria-role="button" hover-class="tap">调整安排</view></view>
+      <block wx:for="{{job.rows}}" wx:key="id">
+      <view wx:if="{{item.group}}" class="day-heading">{{item.group}}</view>
+      <view class="task-row">
+        <view class="task-check" aria-label="{{item.title}}"><t-checkbox checked="{{item.picked}}" data-i="{{index}}" borderless bind:change="pick"/></view>
+        <view bindtap="toggleRow" class="task-main {{expanded[index]?'detailed':''}}" data-i="{{index}}" hover-class="tap" aria-role="button" aria-expanded="{{expanded[index]}}">
+          <view class="grow">
+            <view class="task-name {{expanded[index]?'':'ellipsis'}}">{{item.title}}</view>
+            <view class="sub tight ellipsis">{{item.time || '全天'}} · {{item.owner===me?'我负责':'待认领'}} · {{item.steps.length}} 步</view>
+            <view wx:if="{{expanded[index]}}" class="task-detail">
+              <view wx:for="{{item.steps}}" wx:for-item="step" wx:for-index="stepIndex" wx:key="stepIndex" class="task-step">{{stepIndex + 1}}. {{step.text}}</view>
+              <view wx:if="{{item.note}}" class="note task-note">{{item.note}}</view>
+            </view>
+          </view>
+          <view wx:if="{{item.steps.length || item.note}}" class="task-toggle" data-i="{{index}}" catch:tap="toggleRow" aria-role="button" aria-expanded="{{expanded[index]}}" aria-label="{{expanded[index]?'收起步骤和备注':'展开步骤和备注'}}"><t-icon name="{{expanded[index]?'chevron-up':'chevron-down'}}" size="16px"/></view>
+          <text class="quiet" catch:tap="edit" data-i="{{index}}" aria-role="button">编辑</text>
+        </view>
+      </view>
+      </block>
+      <view wx:if="{{job.conversationId}}" class="revise">
+        <view class="label">想调整哪里？</view>
+        <t-textarea cursor-color="{{accent}}" value="{{revision}}" placeholder="比如：少一点，去掉采购相关的；或者改到周日" data-key="revision" bind:change="input" maxlength="{{600}}" bordered autosize="{{ {minHeight:56,maxHeight:120} }}" cursor-spacing="{{88}}"/>
+        <view class="mt"><t-button custom-style="width:100%;margin:0" block variant="outline" theme="primary" bind:tap="requestRevision" disabled="{{!revision}}">让 AI 调整草稿</t-button></view>
+      </view>
+      <view class="actions">
+        <view class="action"><t-button custom-style="width:100%;margin:0" block bind:tap="home" disabled="{{publishing}}">稍后确认</t-button></view>
+        <view class="action"><t-button custom-style="width:100%;margin:0" block theme="primary" bind:tap="publish" loading="{{publishing}}" disabled="{{!count || publishing}}">创建计划 ({{count}})</t-button></view>
+      </view>
+    </view>
+    <view wx:if="{{job.conversationId && job.status!=='确认草稿'}}" id="conversation-end"/>
+  </block>
+  <t-popup visible="{{!!draft}}" bind:visible-change="cancel" placement="bottom" close-btn>
+    <view class="popup editor-sheet" wx:if="{{draft}}">
+      <view class="title">编辑待办</view>
+      <view class="sheet-body">
+        <t-input cursor-color="{{accent}}" label="名称" value="{{draft.title}}" data-key="draft.title" bind:change="input"/>
+        <xl-when label="截止日期" mode="date" calendar accent="{{accent}}" value="{{draft.day}}" data-key="draft.day" bind:change="input"/>
+        <xl-when label="时间（时:分）" mode="time" inline-time accent="{{accent}}" value="{{draft.time}}" data-key="draft.time" bind:change="input"/>
+        <view class="label">负责人</view>
+        <view class="answer-options">
+          <view class="answer-option {{draft.owner===me?'picked':''}}" data-mine="yes" bindtap="chooseDraftOwner" aria-role="radio" aria-checked="{{draft.owner===me}}">我负责</view>
+          <view class="answer-option {{draft.owner===-1?'picked':''}}" data-mine="no" bindtap="chooseDraftOwner" aria-role="radio" aria-checked="{{draft.owner===-1}}">待认领</view>
+        </view>
+        <view class="sub tight">创建计划并邀请伙伴加入后，可指定给对应成员。</view>
+        <view class="label">执行步骤（每行一步）</view>
+        <t-textarea cursor-color="{{accent}}" value="{{draft.steps}}" data-key="draft.steps" bind:change="input" fixed cursor-spacing="{{88}}" maxlength="{{900}}" bordered autosize="{{ {minHeight:72,maxHeight:150} }}"/>
+        <view class="label">备注</view>
+        <t-textarea cursor-color="{{accent}}" value="{{draft.note}}" data-key="draft.note" bind:change="input" fixed cursor-spacing="{{88}}" maxlength="{{1200}}" bordered autosize="{{ {minHeight:46,maxHeight:144} }}"/>
+      </view>
+      <view class="sheet-footer primary-action"><t-button custom-style="width:100%;margin:0" theme="primary" block bind:tap="save">保存待办</t-button></view>
+    </view>
+  </t-popup>
+</view>

@@ -1,0 +1,28 @@
+.portrait { border-bottom: 0; }
+.portrait .avatar-button {
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 0;
+  font: 400 13px/20px var(--font);
+  color: var(--ink);
+  background: transparent;
+  border-radius: 0;
+}
+.avatar-button::after { border: 0; }
+.avatar-value { gap: 8px; }
+.photo { width: 44px; height: 44px; border-radius: 50%; }
+.nickname-row { min-height: 54px; border-top: 1rpx solid var(--line); }
+.nickname { text-align: right; font-size: 13px; line-height: 20px; min-height: 44px; }
+.nickname-placeholder { color: var(--muted); }
+.name-error { padding-bottom: 12px; text-align: right; }
+.notice { margin: -8px 4px 0; }
+.audience { margin: 0 4px 16px; line-height: 20px; }
+.portrait-canvas {
+  position: fixed;
+  width: 192px;
+  height: 192px;
+  top: 0;
+  left: -600px;
+  pointer-events: none;
+}

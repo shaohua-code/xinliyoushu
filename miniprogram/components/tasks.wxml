@@ -1,0 +1,72 @@
+<template name="taskTools">
+  <view class="between task-tools">
+    <view class="link add-task" bindtap="newTask" hover-class="tap" aria-role="button">
+      <view class="add-icon"><t-icon name="add" size="16px"/></view>添加待办
+    </view>
+    <view wx:if="{{doneCount}}" class="quiet" bindtap="expandDone" hover-class="tap" aria-role="button" aria-expanded="{{expanded}}">
+      已完成 {{doneCount}} 项<t-icon name="{{expanded ? 'chevron-up' : 'chevron-down'}}" size="15px"/>
+    </view>
+    <text wx:elif="{{empty}}" class="task-empty">暂无待办</text>
+  </view>
+</template>
+
+<template name="taskList">
+  <view class="box list task-list">
+    <block wx:for="{{rows}}" wx:key="id">
+      <template wx:if="{{index === remaining}}" is="taskTools" data="{{doneCount:rows.length-remaining,expanded}}"/>
+      <view wx:if="{{item.section}}" class="between task-section"><text class="bold">{{item.section}}</text><text class="sub">{{item.sectionDate}}</text></view>
+      <view wx:if="{{!item.done || expanded}}" class="task-row">
+        <view class="task-check" aria-label="{{item.title}}">
+          <t-checkbox checked="{{item.done}}" disabled="{{!item.can || writing}}" borderless data-id="{{item.id}}" bind:change="check"/>
+        </view>
+        <view class="task-main" data-id="{{item.id}}" bindtap="task" hover-class="tap" aria-role="button">
+          <view class="grow">
+            <view class="task-name ellipsis {{item.done ? 'done' : ''}}">{{item.title}}</view>
+            <view class="sub tight ellipsis">{{daily || !item.done ? item.time : item.due}}<block wx:if="{{daily && item.plan}}"> · {{item.plan}}</block><block wx:if="{{item.stepCount}}"> · {{item.checked}}/{{item.stepCount}} 步</block></view>
+          </view>
+          <t-icon wx:if="{{item.done}}" name="chevron-right" size="16px" color="var(--icon)"/>
+          <text wx:elif="{{item.receiver || item.waiting || (item.shared && item.owner === -1)}}" class="tag indent">{{item.receiver ? '待你接手' : item.waiting ? '转办中' : '待认领'}}</text>
+          <view wx:elif="{{item.shared}}" class="indent sub ellipsis" style="max-width: 4em">{{item.owner===me ? '我' : item.who}}</view>
+        </view>
+      </view>
+    </block>
+    <template wx:if="{{rows.length === remaining}}" is="taskTools" data="{{empty:!rows.length}}"/>
+  </view>
+</template>
+
+<template name="quickTask">
+  <t-popup visible="{{!!quick}}" placement="bottom" close-btn bind:visible-change="closeQuick" close-on-overlay-click="{{!writing}}">
+    <view class="popup editor-sheet quick" wx:if="{{quick}}">
+      <view class="title">添加待办</view>
+      <view class="sheet-body">
+        <t-input placeholder="要做什么？" value="{{quick.title}}" data-key="title" maxlength="{{80}}" cursor-color="{{accent}}" focus="{{true}}" disabled="{{writing}}" cursor-spacing="{{180}}" confirm-type="done" bind:change="quickInput" bind:enter="saveQuick"/>
+        <view class="row quick-time">
+          <view class="time-chip"><xl-when compact mode="date" calendar label="日期" accent="{{accent}}" value="{{quick.day}}" data-key="day" bind:change="quickInput"/></view>
+          <view class="time-chip"><xl-when compact mode="time" label="时间" accent="{{accent}}" value="{{quick.time}}" data-key="time" bind:change="quickInput"/></view>
+        </view>
+        <view wx:if="{{quick.options.length}}" class="row quick-plan" bindtap="selectPlan" hover-class="tap" aria-role="button" aria-expanded="{{quick.choosing}}">
+          <t-icon name="task" size="16px"/><text class="grow indent ellipsis">{{quick.planName || '加入计划（可选）'}}</text>
+          <t-icon name="{{quick.choosing?'chevron-up':'chevron-down'}}" size="16px"/>
+        </view>
+        <view wx:elif="{{quick.planName}}" class="sub ellipsis">{{quick.planName}}</view>
+        <view class="quick-options" wx:if="{{quick.choosing}}">
+          <view class="between quick-plan" data-id="" bindtap="choosePlan" hover-class="tap" aria-role="button">不加入计划<t-icon wx:if="{{!quick.planId}}" name="check" size="16px"/></view>
+          <view class="row quick-plan" wx:for="{{quick.options}}" wx:key="id" bindtap="choosePlan" data-id="{{item.id}}" hover-class="tap" aria-role="button">
+            <text class="grow ellipsis">{{item.title}}</text><text class="sub indent">{{item.date}}</text><t-icon wx:if="{{quick.planId===item.id}}" name="check" size="16px"/>
+          </view>
+        </view>
+        <block wx:if="{{quick.more}}">
+          <t-checkbox wx:if="{{quick.shared}}" checked="{{quick.open}}" label="留给伙伴认领" data-key="open" bind:change="quickInput" borderless/>
+          <view class="label">执行步骤</view>
+          <t-textarea fixed bordered value="{{quick.steps}}" data-key="steps" placeholder="每行一个步骤" maxlength="{{1200}}" autosize="{{ {minHeight:44,maxHeight:108} }}" cursor-spacing="{{88}}" bind:change="quickInput"/>
+          <view class="label">备注</view>
+          <t-textarea fixed bordered value="{{quick.note}}" data-key="note" placeholder="选填" maxlength="{{500}}" autosize="{{ {minHeight:30,maxHeight:108} }}" cursor-spacing="{{88}}" bind:change="quickInput"/>
+        </block>
+      </view>
+      <view class="between sheet-footer">
+        <view class="quiet" bindtap="moreQuick" hover-class="tap" aria-role="button" aria-expanded="{{quick.more}}">{{quick.more?'收起':'更多设置'}}<t-icon name="{{quick.more?'chevron-up':'chevron-down'}}" size="15px"/></view>
+        <view class="primary-action quick-save"><t-button custom-style="width:100%;margin:0" theme="primary" disabled="{{!quick.title || writing}}" loading="{{writing}}" bind:tap="saveQuick" block>添加</t-button></view>
+      </view>
+    </view>
+  </t-popup>
+</template>

@@ -1,0 +1,17 @@
+{
+  "navigationBarTitleText": "计划详情",
+  "usingComponents": {
+    "t-dialog": "/miniprogram_npm/tdesign-miniprogram/dialog/dialog",
+    "t-avatar": "/miniprogram_npm/tdesign-miniprogram/avatar/avatar",
+    "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
+    "t-checkbox": "/miniprogram_npm/tdesign-miniprogram/checkbox/checkbox",
+    "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
+    "t-avatar-group": "/miniprogram_npm/tdesign-miniprogram/avatar-group/avatar-group",
+    "xl-when": "/components/when/index",
+    "t-loading": "/miniprogram_npm/tdesign-miniprogram/loading/loading",
+    "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon",
+    "t-input": "/miniprogram_npm/tdesign-miniprogram/input/input",
+    "t-textarea": "/miniprogram_npm/tdesign-miniprogram/textarea/textarea"
+  },
+  "enablePullDownRefresh": true
+}

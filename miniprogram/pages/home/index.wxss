@@ -1,0 +1,105 @@
+.wrap.home {
+  --td-tab-bar-height: 48px;
+  --nav-spacing: 4px;
+  --nav-height: calc(var(--td-tab-bar-height) + 2 * var(--nav-spacing));
+  --td-tab-bar-color: var(--muted);
+  --td-tab-bar-active-color: var(--c);
+  --td-tab-bar-border-color: var(--line);
+  --td-font-body-extraSmall: 400 11px/17px var(--font);
+  padding-bottom: calc(var(--nav-height) + var(--gap) + env(safe-area-inset-bottom));
+}
+.tabs {
+  --td-spacer: var(--nav-spacing);
+  /* 固定外层决定与滚动内容的层级，安全区只由 t-tab-bar 处理。 */
+  position: fixed;
+  z-index: 10;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  max-width: 600px;
+  background: var(--paper);
+}
+.agenda {
+  margin: 0 calc(0px - var(--gutter)) var(--gap);
+  padding: 4px var(--gutter);
+  background: linear-gradient(180deg, var(--s) 0%, var(--paper) 78%);
+  border-radius: 0 0 20px 20px;
+}
+.agenda-head { margin-top: -16px; padding: 0 var(--gutter); min-height: 44px; background: var(--s); }
+.week { margin: 0 -4px 12px; }
+.week-arrow { width: 32px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--muted); flex: none; border-radius: 10px; }
+.weekday { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.day { width: 36px; margin: auto; padding: 6px 0; border-radius: 14px; }
+.weekday-label { display: block; font-size: 12px; line-height: 18px; color: var(--muted); }
+.number { margin-top: 2px; line-height: 22px; font-size: 14px; font-weight: 500; }
+.selected { background: var(--button); }
+.selected .number, .selected .weekday-label { color: var(--pressed); font-weight: 600; }
+.dot { height: 4px; width: 4px; border-radius: 50%; margin: 2px auto 0; }
+.marked { background: var(--c); }
+.day-progress { padding: 0 0 12px; font-variant-numeric: tabular-nums; }
+.day-progress .track { height: 5px; }
+.notice-bar { color: var(--c); min-height: 44px; background: var(--s); padding: 0 var(--inset); border-radius: 12px; margin-bottom: var(--gap); font-size: 12px; }
+.ai-shortcut { padding: 0 var(--inset); }
+.ai-link { min-height: 60px; }
+.mini-symbol { display: flex; align-items: center; justify-content: center; color: var(--c); background: var(--s); width: 32px; height: 32px; border-radius: 11px; }
+.empty-day { padding: 24px 12px; }
+.empty-art { width: 94px; height: 78px; border-radius: 24px; margin: 0 auto 14px; overflow: hidden; }
+.empty-image { display: block; width: 94px; height: 78px; }
+.empty-add { margin-top: 16px; padding: 0 24px; color: var(--pressed); background: var(--button); border-radius: 12px; }
+.samples { gap: 6px; padding-bottom: 12px; }
+.sample-pill { flex: 1; text-align: center; line-height: 44px; font-size: 12px; white-space: nowrap; color: var(--note); background: var(--canvas); border: 1rpx solid var(--line); border-radius: 10px; }
+.planner-entry { background: #FFECDC; position: relative; min-height: 88px; border: 1rpx solid #F4D9BF; border-radius: var(--radius); overflow: hidden; color: #795442; font-size: 12px; line-height: 18px; }
+.planner-art { position: absolute; right: 0; width: 202px; height: 88px; top: 0; }
+.planner-copy { position: relative; padding: 12px var(--inset); }
+.planner-title { color: #604235; font-weight: 600; font-size: 14px; line-height: 22px; margin-right: 4px; }
+.plan-toolbar { margin-top: 4px; gap: 8px; }
+.filters { gap: 18px; }
+.filter { position: relative; color: var(--muted); line-height: 44px; min-width: 44px; text-align: center; white-space: nowrap; font-size: 14px; }
+.active { color: var(--ink); font-weight: 600; }
+.active::after { content: ''; position: absolute; bottom: 0; left: calc(50% - 12px); width: 24px; height: 3px; background: var(--mark); border-radius: 4px; }
+.filter-count { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 4px; box-sizing: border-box; border-radius: 9px; color: var(--c); background: var(--s); font-size: 10px; line-height: 16px; font-weight: 500; vertical-align: 1px; }
+.draft-hint { padding: 0 2px 10px; }
+.drafts { overflow: hidden; padding: 0; }
+.draft-swipe { position: relative; z-index: 0; overflow: hidden; }
+.draft { min-height: 56px; padding: 0 var(--inset); position: relative; z-index: 1; background: var(--paper); transition: transform .18s ease; }
+.draft.dragging { transition: none; }
+.draft-pressed { background: var(--canvas); }
+@media (prefers-reduced-motion: reduce) {
+  .draft { transition: none; }
+}
+.draft-state { color: var(--muted); font-size: 12px; line-height: 18px; margin: 0 4px 0 8px; white-space: nowrap; }
+.draft-state.ready { color: var(--c); }
+.draft-state.error { color: var(--danger); }
+.draft-swipe + .draft-swipe { border-top: 1rpx solid var(--line); }
+.draft-delete { position: absolute; top: 0; right: 0; bottom: 0; width: 84px; display: flex; align-items: center; justify-content: center; color: var(--danger); background: #FCE9EC; font-size: 13px; }
+.plan-title { font-size: 14px; line-height: 21px; font-weight: 500; }
+.progress { margin-top: 14px; font-variant-numeric: tabular-nums; }
+.plan-card .track { margin-top: 8px; }
+.blank .avatar-fallback { margin: 0 auto 12px; }
+.profile-entry { padding-top: 22px; padding-bottom: 22px; }
+.profile-entry .avatar-fallback { width: 48px; height: 48px; }
+.menu-row { min-height: 54px; }
+.menu-row .sub, .notice-count { margin-right: 6px; }
+.theme-dot { width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; }
+.notice-count { font-size: 11px; line-height: 18px; background: var(--danger); color: #fff; padding: 0 6px; border-radius: 10px; }
+@media (max-width: 359px) {
+  .filters { gap: 10px; }
+  .planner-entry { min-height: 76px; }
+  .planner-art { width: 175px; height: 76px; }
+  .day { width: 32px; }
+  .week-arrow { width: 26px; }
+}
+.palette { display: flex; flex-wrap: wrap; padding: 8px; }
+.choice {
+  width: 33.333%;
+  box-sizing: border-box;
+  padding: 12px 4px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 18px;
+  border-radius: 12px;
+}
+.chosen { background: var(--s); color: var(--c); font-weight: 500; }
+.swatch { display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.swatch { width: 30px; height: 30px; margin: 0 auto 6px; }

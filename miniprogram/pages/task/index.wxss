@@ -1,0 +1,9 @@
+.context { margin-bottom: 12px; }
+.context .grow { margin-left: 8px; }
+.editor { padding-top: 4px; padding-bottom: 4px; }
+.instructions .label:first-child { margin-top: 0; }
+.byline { justify-content: flex-end; max-width: 42vw; }
+.memo { white-space: pre-line; }
+.owner-option { min-height: 44px; }
+.owner-option.picked { color: var(--c); background: var(--s); border-radius: 10px; padding-left: 10px; padding-right: 10px; }
+.owner-hint { padding: 8px 0 12px; }

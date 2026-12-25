@@ -1,0 +1,32 @@
+.when-control {
+  --td-cell-horizontal-padding: 0;
+  --td-cell-vertical-padding: 14px;
+  --td-cell-title-color: #36404D;
+  --td-cell-note-color: #67717E;
+  --td-cell-note-font-size: 13px;
+  --td-cell-title-font: 400 13px/20px var(--font, sans-serif);
+}
+.date-trigger {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--note);
+  font-size: 13px;
+  line-height: 21px;
+}
+.when-layer {
+  --td-picker-title-font: 600 14px/22px var(--font, sans-serif);
+  --td-picker-button-font: 400 13px/20px var(--font, sans-serif);
+  --td-picker-item-font-size: 14px;
+  --td-button-medium-font: 500 13px/20px var(--font, sans-serif);
+  --td-brand-color: var(--c, #227567);
+  --td-picker-confirm-color: var(--c, #227567);
+  --td-picker-title-color: #36404D;
+  --td-picker-border-radius: 20px;
+  --td-popup-border-radius: 20px;
+  --td-picker-indicator-bg-color: #F7F8FA;
+  --td-picker-indicator-border-radius: 10px;
+}
+.when-clear { padding: 8px 16px; border-top: 1rpx solid #ECF0F3; }
+.when-clock { border: 1rpx solid #ECF0F3; border-radius: 10px; overflow: hidden; }

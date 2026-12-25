@@ -1,0 +1,159 @@
+<!-- Shared loading layouts. Only the active branch is mounted. -->
+<template name="skPair">
+  <view class="grow">
+    <view class="sk sk-main"/>
+    <view class="sk sk-sub"/>
+  </view>
+</template>
+
+<template name="skHeading">
+  <view class="heading between"><view class="sk sk-heading"/><view class="sk sk-small"/></view>
+</template>
+
+<template name="skTasks">
+  <view wx:for="{{[63,48,72]}}" wx:key="*this" class="row sk-line">
+    <view class="sk sk-check"/>
+    <view class="grow indent">
+      <view class="sk" style="width:{{item}}%"/>
+      <view class="sk sk-sub"/>
+    </view>
+  </view>
+  <view wx:if="{{tools}}" class="between sk-tools"><view class="sk sk-heading"/><view class="sk sk-small"/></view>
+</template>
+
+<template name="skProfile">
+  <view class="box row">
+    <view class="sk sk-avatar"/>
+    <view class="grow indent"><view class="sk sk-main"/></view>
+    <view class="sk sk-small"/>
+  </view>
+</template>
+
+<template name="skFields">
+  <view class="between sk-field" wx:for="{{[38,28]}}" wx:key="*this">
+    <view class="sk sk-small"/><view class="sk" style="width:{{item}}%"/>
+  </view>
+</template>
+
+<template name="skDraft">
+  <view class="box">
+    <view class="sk sk-heading"/>
+    <view class="sk sk-sub"/>
+    <view class="sk sk-field-input"/>
+    <template is="skTasks" data="{{tools:false}}"/>
+  </view>
+</template>
+
+<template name="skeleton">
+  <view class="skeleton" aria-role="status" aria-label="{{scene==='generating'?'正在整理计划':'正在加载'}}">
+    <view aria-hidden="{{true}}">
+      <block wx:if="{{scene==='today'}}">
+        <view class="agenda">
+          <view class="between agenda-head"><view class="sk sk-heading"/><view class="sk sk-date"/></view>
+          <view class="row week">
+            <view class="weekday" wx:for="{{[1,2,3,4,5,6,7]}}" wx:key="*this"><view class="sk sk-day"/></view>
+          </view>
+          <view class="sk sk-track"/>
+        </view>
+        <view class="box list"><template is="skTasks" data="{{tools:true}}"/></view>
+        <view class="sk sk-banner"/>
+      </block>
+      <block wx:elif="{{scene==='plans'}}">
+        <view class="sk sk-banner"/>
+        <view class="between plan-toolbar sk-filter"><view class="sk sk-date"/><view class="sk sk-heading"/></view>
+        <view wx:for="{{[1,2,3]}}" wx:key="*this" class="box">
+          <view class="row"><view class="sk cover"/><view class="grow indent"><template is="skPair"/></view></view>
+          <view class="sk sk-sub"/><view class="sk sk-track"/>
+        </view>
+      </block>
+      <view wx:elif="{{scene==='people'}}" class="box list">
+        <view wx:for="{{[1,2,3,4]}}" wx:key="*this" class="row item">
+          <view class="sk sk-avatar"/><view class="grow indent"><view class="sk sk-main"/></view><view class="sk sk-small"/>
+        </view>
+      </view>
+      <block wx:elif="{{scene==='messages'}}">
+        <view class="box" wx:for="{{[1,2]}}" wx:key="*this">
+          <view class="row"><view class="sk sk-avatar"/><view class="sk sk-date indent"/></view>
+          <view class="sk sk-privacy"/><view class="row mt"><view class="sk sk-button grow"/><view class="sk sk-button grow indent"/></view>
+        </view>
+      </block>
+      <block wx:elif="{{scene==='me'}}">
+        <template is="skProfile"/>
+        <view class="box list" wx:for="{{[2,3]}}" wx:key="*this" wx:for-item="size">
+          <view class="between menu-row" wx:for="{{[1,2,3]}}" wx:key="*this" wx:if="{{item<=size}}"><view class="sk sk-date"/><view class="sk sk-small"/></view>
+        </view>
+      </block>
+      <block wx:elif="{{scene==='plan'}}">
+        <view class="box">
+          <view class="row sk-plan-head"><view class="sk cover"/><view class="grow indent"><template is="skPair"/></view></view>
+          <view class="row plan-actions"><view class="sk sk-button grow"/><view class="sk sk-button grow"/></view>
+        </view>
+        <template is="skHeading"/>
+        <view class="box list"><template is="skTasks" data="{{tools:true}}"/></view>
+      </block>
+      <block wx:elif="{{scene==='task' || scene==='editor'}}">
+        <block wx:if="{{scene==='editor'}}">
+          <view class="row context"><view class="sk sk-heading"/></view>
+          <view class="box editor">
+            <view class="between sk-field"><view class="sk sk-small"/><view class="sk sk-main"/></view>
+            <template is="skFields"/>
+          </view>
+          <view class="box"><view class="sk sk-small"/><view class="sk sk-area"/><view class="sk sk-small mt"/><view class="sk sk-area sk-note"/></view>
+        </block>
+        <block wx:else>
+          <view class="box">
+            <view class="between sk-field-title"><view class="sk sk-heading"/><view class="sk sk-small"/></view>
+            <view class="sk sk-main mt"/><template is="skFields"/>
+          </view>
+          <view class="box">
+            <view class="sk sk-heading"/>
+            <view wx:for="{{[56,69,44]}}" wx:key="*this" class="row sk-field">
+              <view class="sk sk-check"/><view class="sk indent" style="width:{{item}}%"/>
+            </view>
+          </view>
+        </block>
+      </block>
+      <block wx:elif="{{scene==='profile'}}">
+        <view class="box list">
+          <view class="between portrait sk-line"><view class="sk sk-small"/><view class="sk sk-avatar"/></view>
+          <view class="between nickname-row"><view class="sk sk-small"/><view class="sk sk-date"/></view>
+        </view>
+        <view class="between notice sk-tools"><view class="sk sk-heading"/><view class="sk sk-heading"/></view>
+      </block>
+      <block wx:elif="{{scene==='join'}}">
+        <view class="box invitation">
+          <view class="sk sk-main sk-center"/><view class="sk join-cover"/>
+          <view class="sk sk-main sk-center"/><view class="sk sk-sub sk-center"/>
+          <view class="sk sk-privacy"/>
+        </view>
+        <template is="skProfile"/>
+        <view class="sk sk-button mt"/>
+      </block>
+      <block wx:elif="{{scene==='ai'}}">
+        <view class="between prompt sk-field-title"><view class="sk sk-heading"/><view class="sk sk-small"/></view>
+        <view class="box composer"><view class="sk sk-compose"/><view class="sk sk-button mt"/></view>
+        <template is="skHeading"/>
+        <view class="box list">
+          <view class="row item example" wx:for="{{[46,66,57,51]}}" wx:key="*this">
+            <view class="sk sample"/><view class="sk" style="width:{{item}}%"/>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{scene==='draft' || scene==='generating'}}">
+        <block wx:if="{{scene==='draft'}}">
+          <view class="between sk-tools"><view class="sk sk-heading"/><view class="sk sk-small"/></view>
+          <view class="sk sk-button sk-bubble"/>
+        </block>
+        <template is="skDraft"/>
+      </block>
+      <view wx:if="{{scene==='task' || scene==='editor' || scene==='profile' || scene==='draft'}}" class="actions">
+        <view class="action sk sk-button"/><view class="action sk sk-button"/>
+      </view>
+      <view wx:if="{{navigation}}" class="sk-nav row">
+        <view wx:for="{{[1,2,3]}}" wx:key="*this" class="grow">
+          <block><view class="sk sk-check sk-center"/><view class="sk sk-nav-caption"/></block>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>

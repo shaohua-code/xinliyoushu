@@ -1,0 +1,88 @@
+<import src="../../components/skeleton.wxml"/>
+<view class="wrap {{loading || (!error && (editing || row.receiver || row.can || (shared && row.owner===-1 && !row.done && !row.waiting))) ? 'with-actions' : ''}}" style="--c:{{accent}};--s:{{soft}};--pressed:{{pressed}};--mark:{{mark}};--button:{{button}};--active:{{active}}">
+  <t-dialog visible="{{!!question}}" title="{{question.title}}" content="{{question.content}}" confirm-btn="{{question.confirmText}}" cancel-btn="取消" bind:confirm="acceptQuestion" bind:cancel="dismissQuestion"/>
+  <template wx:if="{{loading}}" is="skeleton" data="{{scene:isNew || editing ? 'editor' : 'task'}}"/>
+  <view wx:elif="{{error}}" class="center box status">
+    <view class="title">暂时无法显示待办</view>
+    <view class="sub mt">{{error}}</view>
+    <view class="mt"><t-button custom-style="width:auto;margin:0" theme="primary" size="small" bind:tap="reload">重新加载</t-button></view>
+    <t-button custom-style="width:auto;margin:0" variant="text" size="small" bind:tap="back">返回</t-button>
+  </view>
+  <block wx:elif="{{editing}}">
+    <view wx:if="{{!personal}}" class="row context sub"><t-icon name="task" size="17px"/><view class="grow ellipsis">{{planName}}</view></view>
+    <view wx:if="{{changed}}" class="box danger">计划有更新，请先核对详情。</view>
+    <view class="box editor">
+      <t-input cursor-color="{{accent}}" label="待办名称" value="{{form.title}}" placeholder="填写待办名称" data-key="title" maxlength="{{80}}" bind:change="input"/>
+      <xl-when accent="{{accent}}" label="截止日期" calendar value="{{form.day}}" data-key="day" bind:change="input"/>
+      <xl-when accent="{{accent}}" mode="time" inline-time label="时间（时:分）" value="{{form.time}}" data-key="time" bind:change="input"/>
+      <block wx:if="{{owners.length}}">
+        <t-cell title="负责人" note="{{ownerLabel}}" arrow bind:click="toggleOwner"/>
+        <view wx:if="{{choosingOwner}}">
+          <view wx:for="{{owners}}" wx:key="id" class="between item owner-option {{form.owner===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="chooseOwner" hover-class="tap" aria-role="radio" aria-checked="{{form.owner===item.id}}">
+            <text>{{item.name}}</text><t-icon wx:if="{{form.owner===item.id}}" name="check" size="16px" color="{{accent}}"/>
+          </view>
+          <view wx:if="{{owners.length===2}}" class="sub owner-hint">伙伴加入计划后，可在这里分配给对方。</view>
+        </view>
+      </block>
+      <t-checkbox wx:elif="{{isNew && shared}}" checked="{{form.open}}" label="留给伙伴认领" bind:change="unowned" borderless/>
+    </view>
+    <view class="box instructions">
+      <view class="label">执行步骤</view>
+      <view class="field-wrap"><t-textarea cursor-color="{{accent}}" value="{{form.steps}}" data-key="steps" bind:change="input" maxlength="{{1200}}" placeholder="每行填写一个步骤" bordered cursor-spacing="{{88}}" autosize="{{ {minHeight:68,maxHeight:180} }}"/></view>
+      <view class="label">备注</view>
+      <view class="field-wrap"><t-textarea cursor-color="{{accent}}" value="{{form.note}}" data-key="note" bind:change="input" placeholder="选填" maxlength="{{500}}" bordered cursor-spacing="{{88}}" autosize="{{ {minHeight:46,maxHeight:144} }}"/></view>
+    </view>
+    <view class="actions">
+      <view class="action"><t-button custom-style="width:100%;margin:0" block disabled="{{busy}}" bind:tap="cancel">取消</t-button></view>
+      <view class="action"><t-button custom-style="width:100%;margin:0" block theme="primary" loading="{{busy}}" bind:tap="save">{{changed?'核对详情':'保存待办'}}</t-button></view>
+    </view>
+  </block>
+  <block wx:elif="{{row}}">
+    <view class="box">
+      <view class="between"><text class="sub grow ellipsis">{{personal?'待办':planName}}</text><text class="tag indent">{{row.done?'已完成':row.waiting?'转办中':shared && row.owner===-1?'待认领':'进行中'}}</text></view>
+      <view class="focus-title mt">{{row.title}}</view>
+      <t-cell title="截止时间" note="{{row.due}}"/>
+      <t-cell wx:if="{{shared}}" title="负责人" bordered="{{false}}">
+        <view slot="note" class="row byline"><t-avatar wx:if="{{row.owner!==-1}}" size="24px" image="{{row.avatar||''}}" icon="user"/><text class="indent ellipsis grow">{{row.who}}</text></view>
+      </t-cell>
+      <t-cell wx:if="{{owners.length}}" title="分配负责人" arrow bind:click="assign"/>
+      <view wx:if="{{row.waiting}}" class="note">
+        {{row.from}} 想请{{row.receiver?'你':row.recipient}}接手。
+        <text wx:if="{{row.can}}" class="link" bindtap="revoke">撤回转办</text>
+        <view class="sub tight">确认前由原负责人跟进。</view>
+      </view>
+    </view>
+    <view wx:if="{{row.steps.length || row.note}}" class="box">
+      <view wx:if="{{row.steps.length}}" class="between"><text class="title">执行步骤</text><text class="sub">{{row.checked}}/{{row.steps.length}} 步</text></view>
+      <t-checkbox wx:for="{{row.steps}}" wx:key="index" label="{{item.text}}" max-label-row="{{10}}" checked="{{item.done}}" disabled="{{!row.can||row.done||busy}}" bind:change="step" data-i="{{index}}"/>
+      <view wx:if="{{row.note}}" class="memo {{row.steps.length?'note':''}}">{{row.note}}</view>
+    </view>
+    <view class="between" wx:if="{{row.can}}">
+      <t-button custom-style="width:auto;margin:0" variant="text" disabled="{{busy}}" bind:tap="edit">编辑待办</t-button>
+      <t-button custom-style="width:auto;margin:0" variant="text" theme="danger" disabled="{{busy}}" bind:tap="remove">删除待办</t-button>
+    </view>
+    <view class="actions" wx:if="{{row.receiver}}">
+      <view class="action"><t-button custom-style="width:100%;margin:0" bind:tap="reply" block disabled="{{busy}}">婉拒</t-button></view>
+      <view class="action"><t-button custom-style="width:100%;margin:0" block theme="primary" data-answer="yes" disabled="{{busy}}" bind:tap="reply">确认接手</t-button></view>
+    </view>
+    <view wx:elif="{{shared && row.owner===-1 && !row.done && !row.waiting}}" class="actions">
+      <view class="action"><t-button custom-style="width:100%;margin:0" block theme="primary" disabled="{{busy}}" bind:tap="claim">我来认领</t-button></view>
+    </view>
+    <view class="actions" wx:elif="{{row.can}}">
+      <view class="action" wx:if="{{shared && !row.done && !row.waiting}}"><t-button custom-style="width:100%;margin:0" block disabled="{{busy}}" bind:tap="show">转办</t-button></view>
+      <view class="action"><t-button custom-style="width:100%;margin:0" block theme="primary" disabled="{{busy}}" bind:tap="toggle">{{row.done?'恢复为待办':'标记完成'}}</t-button></view>
+    </view>
+    <t-popup visible="{{popup}}" placement="bottom" bind:visible-change="hide" close-btn>
+      <view class="popup">
+        <view class="title">转办给伙伴</view>
+        <view wx:if="{{people.length}}" class="sub">对方确认后接手，保留已有进度。</view>
+        <view wx:if="{{!people.length}}" class="note">请先邀请伙伴加入计划</view>
+        <view wx:for="{{people}}" wx:key="id" class="row item">
+          <t-avatar image="{{portraits['u'+item.id]||''}}" icon="user" size="32px"/>
+          <text class="indent grow ellipsis">{{item.name}}</text>
+          <t-button custom-style="width:auto;margin:0" theme="primary" size="small" disabled="{{busy}}" data-id="{{item.id}}" bind:tap="transfer">邀请接手</t-button>
+        </view>
+      </view>
+    </t-popup>
+  </block>
+</view>

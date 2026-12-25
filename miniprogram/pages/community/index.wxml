@@ -1,0 +1,40 @@
+<import src="../../components/skeleton.wxml"/>
+<view class="wrap" style="--c:{{accent}};--s:{{soft}};--pressed:{{pressed}};--mark:{{mark}};--button:{{button}};--active:{{active}}">
+  <template wx:if="{{loading}}" is="skeleton" data="{{scene:people?'people':'messages'}}"/>
+  <view wx:elif="{{error}}" class="box status">
+    <view>{{error}}</view>
+    <t-button theme="primary" variant="text" bind:tap="refresh">重试</t-button>
+  </view>
+  <block wx:elif="{{people}}">
+    <view class="box list" wx:if="{{partners.length}}">
+      <view class="row item" wx:for="{{partners}}" wx:key="id">
+        <t-avatar size="40px" image="{{portraits['u'+item.id]||''}}" icon="user"/>
+        <text class="grow indent ellipsis bold">{{item.name}}</text><text class="sub indent">{{item.common}} 个共同计划</text>
+      </view>
+    </view>
+    <view wx:else class="box blank">
+      <view class="avatar-fallback"><t-icon name="user-add" size="22px"/></view>
+      <view class="title">邀请伙伴一起完成</view>
+      <view class="sub tight">打开你创建的计划，点「邀请好友」</view>
+      <view class="link" bindtap="plans" hover-class="tap" aria-role="button">查看计划</view>
+    </view>
+  </block>
+  <block wx:elif="{{notes.length}}">
+    <view wx:for="{{notes}}" wx:key="id" class="box">
+      <view class="row">
+        <t-avatar size="36px" image="{{portraits['u'+item.from.id]||''}}" icon="user"/>
+        <text class="grow indent bold ellipsis">{{item.from.name}}</text><text>{{item.kind==='review'?' 申请加入':' 想请你接手'}}</text>
+      </view>
+      <view class="note"><view class="ellipsis">{{item.title}}</view><view class="sub ellipsis">{{item.sub}}</view></view>
+      <view class="row mt">
+        <view class="grow"><t-button custom-style="width:100%;margin:0" disabled="{{writing}}" data-kind="{{item.kind}}" data-pid="{{item.planId}}" data-id="{{item.id}}" bind:tap="reply" block>婉拒</t-button></view>
+        <view class="grow indent"><t-button custom-style="width:100%;margin:0" disabled="{{writing}}" theme="primary" block data-kind="{{item.kind}}" data-pid="{{item.planId}}" data-id="{{item.id}}" data-ok="yes" bind:tap="reply">{{item.kind==='review'?'同意加入':'确认接手'}}</t-button></view>
+      </view>
+    </view>
+  </block>
+  <view wx:else class="box blank">
+    <view class="avatar-fallback"><t-icon name="check" size="22px"/></view>
+    <view class="title">暂无待处理消息</view>
+    <view class="sub tight">加入申请和转办请求会出现在这里</view>
+  </view>
+</view>

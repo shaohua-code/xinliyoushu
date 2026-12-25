@@ -1,0 +1,67 @@
+<import src="../../components/skeleton.wxml"/>
+<import src="../../components/tasks.wxml"/>
+<view class="wrap" style="--c:{{accent}};--s:{{soft}};--pressed:{{pressed}};--mark:{{mark}};--button:{{button}};--active:{{active}}">
+  <t-dialog visible="{{!!question}}" title="{{question.title}}" content="{{question.content}}" confirm-btn="{{question.confirmText}}" cancel-btn="取消" bind:confirm="acceptQuestion" bind:cancel="dismissQuestion"/>
+  <view wx:if="{{error}}" class="box status"><view>{{error}}</view><t-button custom-style="width:auto;margin:0" theme="primary" variant="text" bind:tap="reload">重新加载</t-button></view>
+  <template wx:elif="{{!p}}" is="skeleton" data="{{scene:'plan'}}"/>
+  <block wx:else>
+    <view class="box">
+      <view class="row">
+        <image src="{{p.cover}}" class="cover" mode="aspectFill" aria-hidden="{{true}}"/>
+        <view class="grow indent">
+          <view class="focus-title">{{p.title}}</view>
+          <view wx:if="{{p.isHost}}" class="plan-date">
+            <xl-when compact label="调整计划日期" mode="date" calendar value="{{p.iso}}" accent="{{accent}}" bind:change="date"/>
+          </view>
+          <view wx:else class="sub tight ellipsis">{{p.day}} · {{p.host}} 发起</view>
+        </view>
+      </view>
+      <view wx:if="{{p.count}}" class="sub plan-work">{{p.count}} 项待办{{p.preparation?' · '+p.preparation:''}}{{p.members.length>1 && p.unclaimed?' · '+p.unclaimed+' 项待认领':''}}</view>
+      <view wx:if="{{p.note}}" class="plan-note">{{p.note}}</view>
+      <view class="row members" wx:if="{{!p.personal && p.members.length>1}}">
+        <t-avatar-group size="26px" max="{{3}}"><t-avatar wx:for="{{p.members}}" wx:key="id" image="{{portraits['u'+item.id]||''}}" icon="user" alt="{{item.name}}"/></t-avatar-group>
+        <text class="sub indent">{{p.members.length}} 人参与</text>
+      </view>
+      <view class="row plan-actions">
+        <view wx:if="{{p.isHost && !p.personal}}" class="grow plan-action invite {{making || writing ? 'invite-busy' : ''}}" hover-class="tap" bindtap="show" aria-role="button" aria-disabled="{{making || writing}}">
+          <t-loading wx:if="{{making}}" size="16px"/><t-icon wx:else name="user-add" size="17px"/>邀请好友
+        </view>
+        <view class="grow plan-action" hover-class="tap" bindtap="copy" aria-role="button">
+          <t-icon name="copy" size="16px"/>复制清单
+        </view>
+      </view>
+      <block wx:if="{{p.isHost}}">
+        <view class="between item" wx:for="{{pending}}" wx:key="id">
+          <t-avatar wx:if="{{item.by}}" size="28px" image="{{portraits['u'+item.by]||''}}" icon="user"/>
+          <view class="grow {{item.by?'indent':''}}">
+            <view class="bold ellipsis">{{item.by?item.name+' 申请加入':'待使用的邀请'}}</view>
+            <view class="sub">{{item.expiry}} 到期</view>
+          </view>
+          <t-button custom-style="width:auto;margin:0" wx:if="{{item.by}}" theme="primary" size="small" data-id="{{item.id}}" bind:tap="review" disabled="{{writing}}">同意</t-button>
+          <t-button custom-style="width:auto;margin:0" variant="text" data-id="{{item.id}}" size="small" bind:tap="revoke" disabled="{{writing}}">{{item.by?'婉拒':'撤回'}}</t-button>
+        </view>
+      </block>
+    </view>
+    <view class="between heading section-bar">
+      <text class="title">计划待办</text>
+      <view class="row plan-progress" wx:if="{{p.count}}">
+        <view class="track grow"><view class="fill {{p.done===p.count?'complete':''}}" style="width:{{p.progress}}%"/></view>
+        <text class="sub indent {{p.done===p.count?'success':''}}">{{p.done}}/{{p.count}} 已完成</text>
+      </view>
+    </view>
+    <template is="taskList" data="{{rows,remaining:p.count-p.done,expanded,writing,me,daily:false}}"/>
+    <template is="quickTask" data="{{quick,writing,accent}}"/>
+    <t-popup visible="{{popup}}" bind:visible-change="hide" placement="bottom" close-btn>
+      <view class="popup">
+        <view class="title">邀请微信好友</view>
+        <view class="row invite-card">
+          <image src="{{p.cover}}" mode="aspectFill" class="cover"/>
+          <view class="grow indent"><view class="bold ellipsis">{{p.title}}</view><view class="sub tight">{{p.day}}</view></view>
+        </view>
+        <view class="sub">好友打开卡片后可看到你的昵称、计划名和日期。对方填写昵称并申请后，你批准了申请才会加入。邀请卡 24 小时有效，每张限 1 人申请。</view>
+        <view class="mt primary-action"><t-button custom-style="width:100%;margin:0" wx:if="{{popup}}" block theme="primary" open-type="share">选择微信好友</t-button></view>
+        <t-button custom-style="width:100%;margin:0" block variant="text" bind:tap="hide">稍后再说</t-button>
+      </view>
+    </t-popup>
+  </block>
+</view>

@@ -1,0 +1,31 @@
+const fs = require('node:fs'),
+  path = require('node:path'),
+  { isIPv4 } = require('node:net')
+
+function isLanAddress(address) {
+  return isIPv4(address) && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address)
+}
+
+function writeApiConfig(config) {
+  fs.writeFileSync(
+    path.join(__dirname, 'miniprogram/api-config.js'),
+    'module.exports = ' + JSON.stringify(config, null, 2) + '\n',
+  )
+}
+
+if (require.main === module) {
+  const [appid, baseUrl] = process.argv.slice(2)
+  if (appid === '--local' && !baseUrl) {
+    writeApiConfig({ baseUrl: 'http://127.0.0.1:3000', local: true })
+    console.log('已切换小程序至本机模拟器。')
+  } else {
+    if (!/^wx[0-9a-f]{16}$/i.test(appid || '') || !/^https:\/\/[^/]+$/i.test(baseUrl || ''))
+      throw Error('请填写小程序 AppID 和后端 HTTPS 域名，切勿传入密钥')
+    const cfg = require('./project.config.json')
+    fs.writeFileSync(path.join(__dirname, 'project.config.json'), JSON.stringify({ ...cfg, appid }, null, 2) + '\n')
+    writeApiConfig({ baseUrl })
+    console.log('已更新小程序 AppID 和后端域名配置。')
+  }
+}
+
+module.exports = { isLanAddress, writeApiConfig }
