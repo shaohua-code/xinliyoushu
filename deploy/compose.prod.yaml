@@ -1,0 +1,88 @@
+name: xinli-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      POSTGRES_DB: xinli
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Missing POSTGRES_PASSWORD}
+      XINLI_DB_PASSWORD: ${XINLI_DB_PASSWORD:?Missing XINLI_DB_PASSWORD}
+      TZ: Asia/Shanghai
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d xinli']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  app:
+    image: xinli-backend:${APP_VERSION:?Missing APP_VERSION}
+    build:
+      context: ${RELEASE_DIR:?Missing RELEASE_DIR}
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    init: true
+    stop_grace_period: 30s
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Shanghai
+      PORT: '3000'
+      XINLI_LOCAL_MODE: '0'
+      XINLI_LAN_HOST: 0.0.0.0
+      DATABASE_URL: postgres://xinli:${XINLI_DB_PASSWORD:?Missing XINLI_DB_PASSWORD}@postgres:5432/xinli
+      SESSION_SECRET: ${SESSION_SECRET:?Missing SESSION_SECRET}
+      WECHAT_APPID: ${WECHAT_APPID:?Missing WECHAT_APPID}
+      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:?Missing WECHAT_APP_SECRET}
+      AI_BASE_URL: ${AI_BASE_URL:?Missing AI_BASE_URL}
+      AI_MODEL: ${AI_MODEL:?Missing AI_MODEL}
+      AI_API_KEY: ${AI_API_KEY:?Missing AI_API_KEY}
+      AI_TOKEN_FIELD: ${AI_TOKEN_FIELD:-max_tokens}
+      AI_JSON_MODE: ${AI_JSON_MODE:-1}
+      AI_STREAM: ${AI_STREAM:-1}
+      AI_WEB_SEARCH: ${AI_WEB_SEARCH:-0}
+      AI_DISABLE_THINKING: ${AI_DISABLE_THINKING:-0}
+      AI_REASONING_EFFORT: ${AI_REASONING_EFFORT:-}
+      AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-}
+      AI_DEEPSEEK_API_KEY: ${AI_DEEPSEEK_API_KEY:-}
+      AI_DEEPSEEK_MODEL: ${AI_DEEPSEEK_MODEL:-deepseek-flash}
+      AI_PROXY_URL: ${AI_PROXY_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/healthz").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - '8081:80'
+    volumes:
+      - ${RELEASE_DIR:?Missing RELEASE_DIR}/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/xinli/anyservice-credentials.conf:/etc/nginx/anyservice-credentials.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres-data:
+    name: xinli_prod_postgres_data
