@@ -63,6 +63,6 @@ jobs:
         run: |
           set -euo pipefail
           status=$(curl --noproxy '*' --silent --show-error --max-time 15 --retry 1 --retry-all-errors \
-            --output /dev/null --write-out '%{http_code}' "http://$DEPLOY_HOST:8081/healthz")
+            --output /dev/null --write-out '%{http_code}' "https://$DEPLOY_HOST:8081/healthz")
           test "$status" = 403
-          printf 'Public origin responds and rejects requests without its credential.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Public origin TLS certificate is trusted and requests without the origin credential are rejected.\n' >> "$GITHUB_STEP_SUMMARY"

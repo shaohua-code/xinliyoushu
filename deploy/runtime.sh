@@ -7,7 +7,6 @@ ROOT=/opt/xinli
 STATE=$ROOT/state
 SECRET_ENV=/etc/xinli/prod.env
 BACKUPS=/var/backups/xinli
-ORIGIN_URL=http://127.0.0.1:8081
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 require_root() { [[ ${EUID} -eq 0 ]] || fail 'Use root or sudo -n for deployment.'; }
@@ -44,7 +43,15 @@ backup_database() {
 }
 
 verify_release() {
-  local release_env=$1
+  local release_env=$1 origin_url=http://127.0.0.1:8081 origin_host target
+  local -a origin_options=(--noproxy '*')
+  target=$(release_dir "$release_env")
+  if grep -Fq 'listen 443 ssl;' "$target/deploy/nginx.conf"; then
+    origin_host=$(env_value ORIGIN_HOST)
+    [[ $origin_host =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || fail 'Set a valid ORIGIN_HOST for TLS verification.'
+    origin_url="https://$origin_host:8081"
+    origin_options+=(--connect-to "$origin_host:8081:127.0.0.1:8081")
+  fi
   compose "$release_env" exec -T app node -e '
     const { Pool } = require("pg");
     (async () => {
@@ -71,9 +78,9 @@ verify_release() {
   response=$(mktemp)
   printf 'header = "X-AnyService-Authorization: Basic %s"\n' \
     "$(printf 'xinli_origin:%s' "$(env_value ORIGIN_PASSWORD)" | openssl base64 -A)" |
-    curl --config - --silent --show-error --fail --max-time 20 "$ORIGIN_URL/healthz" > "$response"
+    curl --config - "${origin_options[@]}" --silent --show-error --fail --max-time 20 "$origin_url/healthz" > "$response"
   grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' "$response"
   rm -f -- "$response"
-  [[ $(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$ORIGIN_URL/healthz") == 403 ]] ||
+  [[ $(curl "${origin_options[@]}" --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 "$origin_url/healthz") == 403 ]] ||
     fail 'Origin is reachable without its credential.'
 }

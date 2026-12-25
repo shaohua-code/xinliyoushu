@@ -74,10 +74,11 @@ services:
     restart: unless-stopped
     mem_limit: 64m
     ports:
-      - '8081:80'
+      - '8081:443'
     volumes:
       - ${RELEASE_DIR:?Missing RELEASE_DIR}/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - /etc/xinli/anyservice-credentials.conf:/etc/nginx/anyservice-credentials.conf:ro
+      - /etc/xinli/letsencrypt:/etc/xinli/letsencrypt:ro
     depends_on:
       app:
         condition: service_healthy

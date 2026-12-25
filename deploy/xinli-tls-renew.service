@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew Xinli public-IP TLS certificate
+Wants=network-online.target
+After=network-online.target docker.service nginx.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/xinli/certbot-venv/bin/certbot renew --quiet --config-dir /etc/xinli/letsencrypt --work-dir /var/lib/xinli-acme-work --logs-dir /var/log/xinli-acme
+ExecStartPost=/usr/local/sbin/xinli-reload-tls
+TimeoutStartSec=1800

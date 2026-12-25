@@ -13,8 +13,20 @@ install -d -m 0700 "$STATE" "$BACKUPS"
 exec 9> "$STATE/deploy.lock"
 flock -w 1200 9 || fail 'Another deployment is still running.'
 
+install_maintenance() {
+  install -m 0644 "$target/deploy/xinli-backup.service" /etc/systemd/system/xinli-backup.service
+  install -m 0644 "$target/deploy/xinli-backup.timer" /etc/systemd/system/xinli-backup.timer
+  install -m 0755 "$target/deploy/reload-tls.sh" /usr/local/sbin/xinli-reload-tls
+  install -m 0644 "$target/deploy/xinli-tls-renew.service" /etc/systemd/system/xinli-tls-renew.service
+  install -m 0644 "$target/deploy/xinli-tls-renew.timer" /etc/systemd/system/xinli-tls-renew.timer
+  systemctl daemon-reload
+  systemctl enable --now xinli-backup.timer
+  systemctl enable --now xinli-tls-renew.timer
+}
+
 if [[ -f $STATE/current.env ]] && grep -Fxq "APP_VERSION=$version" "$STATE/current.env"; then
   verify_release "$STATE/current.env"
+  install_maintenance
   echo "Release $version is already deployed and verified."
   exit 0
 fi
@@ -28,6 +40,12 @@ for name in POSTGRES_PASSWORD XINLI_DB_PASSWORD SESSION_SECRET ORIGIN_PASSWORD; 
 done
 [[ $(env_value WECHAT_APPID) =~ ^wx[0-9a-f]{16}$ ]] || fail 'Invalid WeChat AppID.'
 [[ $(env_value AI_BASE_URL) == https://* ]] || fail 'Production AI URL must use HTTPS.'
+[[ $(env_value ORIGIN_HOST) =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || fail 'Set ORIGIN_HOST to the certificate IP or hostname.'
+[[ -s /etc/xinli/letsencrypt/live/xinli-origin/fullchain.pem && -s /etc/xinli/letsencrypt/live/xinli-origin/privkey.pem ]] ||
+  fail 'Provision the origin TLS certificate before deploying.'
+openssl x509 -in /etc/xinli/letsencrypt/live/xinli-origin/fullchain.pem -checkend 3600 -noout ||
+  fail 'Origin certificate expires within one hour; renew it before deploying.'
+[[ -x /opt/xinli/certbot-venv/bin/certbot ]] || fail 'Install the isolated Certbot before deploying.'
 
 candidate="$STATE/candidate.env"
 printf 'APP_VERSION=%s\nRELEASE_DIR=%s\n' "$version" "$target" > "$candidate"
@@ -66,10 +84,7 @@ trap - ERR
 if [[ -f $STATE/current.env ]]; then cp -- "$STATE/current.env" "$STATE/previous.env"; fi
 mv -- "$candidate" "$STATE/current.env"
 ln -sfn "$target" "$ROOT/current"
-install -m 0644 "$target/deploy/xinli-backup.service" /etc/systemd/system/xinli-backup.service
-install -m 0644 "$target/deploy/xinli-backup.timer" /etc/systemd/system/xinli-backup.timer
-systemctl daemon-reload
-systemctl enable --now xinli-backup.timer
+install_maintenance
 printf '%s %s deployment_verified\n' "$(date -u +%FT%TZ)" "$version" >> "$STATE/history.log"
 echo "Release $version is healthy on port 8081."
 compose "$STATE/current.env" ps
