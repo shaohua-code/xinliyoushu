@@ -26,6 +26,8 @@
 
 之后的 [Actions 51720527184](https://github.com/shaohua-code/xinliyoushu/actions/runs/51720527184) 已完成测试与服务器部署，新增的公网检查超时，因此整次流程标记为失败。该次发布的 `b1adbdb6acab40dd64e8401d14ca104f68cb6f80` 已通过服务器内部健康检查。后续生效版本以服务器的 `current.env` 和 Actions 对应步骤共同判断，不能把公网失败理解为数据库丢失或所有容器停机。
 
+最终核对时，实际运行版本为 `edad7b504b6d1ab9f1a5837ea79a5728fbf539c0`。对应 [Actions 51721891777](https://github.com/shaohua-code/xinliyoushu/actions/runs/51721891777) 的测试和部署步骤成功，公网检查仍超时。三个项目容器健康，生产库的计划和 AI 对话均为零，每日备份定时器为 active。待云防火墙放行后，在 Actions 页面重新运行失败的流程，即可对同一版本重复验证，避免无意义地新增提交。
+
 ## 2. 实际架构和边界
 
 ```text
@@ -243,6 +245,8 @@ curl.exe --noproxy "*" --max-time 15 -i http://175.178.62.55:8081/healthz
 8. 打开 Actions，查看测试、部署、外部探测三个阶段的结果。
 
 本次通过当前用户已有的 GitHub 管理凭证调用 API 完成配置，三个 Secret 在本地加密后上传。没有把 GitHub 登录凭证写进工作流。
+
+CI 通过 root 执行本项目的发布脚本。固定命令限制了入口和上传包，但仓库 main 的代码本身会在生产主机上执行，因此拥有 main 写入权相当于能够发布生产代码。应限制仓库写入权限，并保护 GitHub 账号及这些部署 Secrets。
 
 工作流对后端、共用 planner、依赖清单、部署文件和工作流本身的 main 推送自动触发，也支持 Actions 页面手动 `Run workflow`。单独更新本文档不会触发后端重新发布。
 
