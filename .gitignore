@@ -1,1 +1,36 @@
+# Installed dependencies
+node_modules/
+
+# Local runtime data, credentials, and database backups
 /.local/
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.dump.partial
+
+# WeChat developer's personal settings
+project.private.config.json
+
+# Logs and temporary output
+*.log
+*.pid
+*.pid.lock
+*.tmp
+*.bak
+coverage/
+.nyc_output/
+.cache/
+
+# Editor and operating system files
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep miniprogram/miniprogram_npm tracked because it includes project fixes.
