@@ -20,10 +20,10 @@
 | 备份恢复 | 已恢复到临时库，迁移版本和数据行数核对通过 |
 | 公网入口 | HTTPS 证书可信；无凭证返回 403，正确源站凭证返回 200，GitHub 公网检查成功 |
 | TLS 与续期 | 已签发 Let's Encrypt 公网 IP 证书，独立定时器每日检查续期 4 次；手动服务执行成功 |
-| CloudBase 环境 | `screeching-ant-d3gj009s249ee24cc`；用户确认可以打开 AnyService 新建入口，尚未通过 SDK 核验 |
+| CloudBase 环境 | `screeching-ant-d3gj009s249ee24cc`；已从微信开发者工具通过 SDK 调用实际 AnyService |
 | 域名 | 用户暂无域名；当前使用可信公网 IP 证书，无需购买域名即可加密回源 |
-| AnyService | 待在上述环境实际创建服务，建议标识 `xinli_prod`；本次未通过控制台自动创建 |
-| 小程序发布 | 当前仍为原有本地配置，尚未适配和发布 AnyService 版本 |
+| AnyService | 用户已创建，实际标识为 `xinliprod`（没有下划线）；微信 SDK 健康检查、真实登录及 AI 任务已通过 |
+| 小程序接入 | SDK 转发、真实微信登录、状态轮询及缓存隔离已完成；开发者工具实际联调成功，尚未发布体验版 |
 
 首次成功的自动部署记录为 [GitHub Actions 51719572444](https://github.com/shaohua-code/xinliyoushu/actions/runs/51719572444)，发布提交为 `87d527271589ba4309e7d44d4d9ba2dc6322e9b8`。
 
@@ -75,7 +75,7 @@ Node.js:3000
 
 直接选择 Lighthouse 云资源的方式只支持同账号的上海资源。**当前服务器实际位于广州**，所以不能照搬“上海轻量主机直连”的操作，应在可用环境中选择“公网访问源站”。[资源范围说明](https://docs.cloudbase.net/anyservice/faq)、[公网源站指引](https://docs.cloudbase.net/anyservice/quickstart)
 
-小程序仍使用普通 `wx.request` 和本地地址。服务器部署成功后，还要适配请求层、初始化 CloudBase 并上传小程序体验版，才构成完整的小程序上线。
+小程序请求层现已适配 `wx.cloud.callContainer`，配置为此环境与实际服务标识 `xinliprod`。实际登录、生产快照读取及 AI 草稿生成已通过；仍需上传体验版并完成真机和双账号验证，才构成完整的小程序上线。
 
 ## 4. 仓库中各个部署文件的作用
 
@@ -362,29 +362,30 @@ bash /opt/xinli/current/deploy/rollback.sh
 
 ## 15. AnyService 后续连接步骤
 
-用户已提供 CloudBase 环境 ID：`screeching-ant-d3gj009s249ee24cc`，并确认能打开 AnyService 新建入口。它是环境标识，不是访问密钥。以下服务创建与 SDK 验证尚未执行；仍需确认此环境与当前小程序的关联。
+用户已在 CloudBase 环境 `screeching-ant-d3gj009s249ee24cc` 创建服务，截图中的实际标识是 **`xinliprod`**，没有下划线。下面记录准确填写方式，不能继续沿用之前建议的 `xinli_prod`。
 
 1. 在云开发控制台选择 `screeching-ant-d3gj009s249ee24cc`，确认已关联此小程序，打开 AnyService 的“新建服务接入”。
-2. 服务名称填“心里有数生产后端”，服务标识建议填 `xinli_prod`。若已创建其他标识，应使用真实标识并同步小程序配置。
+2. 当前服务名称为“心里有数生产”，实际服务标识为 `xinliprod`。
 3. 因服务器位于广州，选择“公网访问源站”。
 4. 源站协议选 **HTTPS**，源站连接信息填 **`175.178.62.55:8081`**，不带协议前缀或路径。
-5. 配置源站访问凭证。本机 `.local/anyservice-connection.txt` 已通过核验的 SSH 通道生成，包含填写清单、完整 Basic 凭证以及对应用户名和密码，未提交 Git。若界面为一个 Basic 凭证输入框，按页面提示复制完整凭证；若分别提供用户名和密码框，则填写 `xinli_origin` 和文件中的密码。真实凭证只填在 CloudBase 服务端配置中，不放入小程序。管理员也可在服务器编辑器查看 `/etc/xinli/prod.env` 的 `ORIGIN_PASSWORD`，凭证格式为 `Basic Base64(xinli_origin:密码)`。
+5. 配置源站访问凭证。本机 `.local/anyservice-connection.txt` 已通过核验的 SSH 通道生成，包含准确填写清单以及对应用户名和密码，未提交 Git。**当前控制台会自动添加 `Basic ` 前缀，所以输入框只填 `Base64(xinli_origin:密码)` 的长字符串，不能加 `Basic` 和空格。**本次已实际诊断出复制完整 Basic 行会造成双前缀，源站返回 403；之前的说明已纠正。将输入框全部清空后，复制本机清单中标明的长字符串再保存。真实凭证只放在 CloudBase 服务端配置中，不放入小程序。若其他版本界面分别提供用户名和密码框，则按对应字段填写。
 6. 确认云防火墙和源站访问正常。
 7. 在小程序初始化对应 CloudBase 环境，通过 SDK 调用 `/healthz`。
 8. 接入用户登录、普通业务请求与 AI 状态轮询。
 9. 发布体验版，用真实微信验证，再提交审核上线。
 
-示例仅说明目标调用方式，尚未写入小程序。
+健康检查示例；业务请求现已在 `miniprogram/lib/backend.js` 中统一封装。
 
 ```javascript
 wx.cloud.init({ env: 'screeching-ant-d3gj009s249ee24cc' })
 
 const result = await wx.cloud.callContainer({
+  config: { env: 'screeching-ant-d3gj009s249ee24cc' },
   path: '/healthz',
   method: 'GET',
   header: {
     'X-WX-SERVICE': 'tcbanyservice',
-    'X-AnyService-Name': 'xinli_prod',
+    'X-AnyService-Name': 'xinliprod',
     'Content-Type': 'application/json',
   },
 })
@@ -393,24 +394,43 @@ console.log(result.statusCode, result.data)
 
 AnyService 源站凭证使用 `X-AnyService-Authorization`，业务登录使用 `Authorization: Bearer ...`，两者必须分别保留。[官方调用和 Header 说明](https://docs.cloudbase.net/anyservice/usage)
 
-## 16. 小程序还需要哪些改动
+## 16. 已完成的小程序接入改动
 
-| 位置 | 待完成的改造 |
+| 位置 | 实际改造 |
 | --- | --- |
-| `miniprogram/app.js` | 初始化真实 CloudBase 环境 |
-| `miniprogram/lib/data.js` 的 `request()` | SDK 转发、Header 与 HTTP 错误处理 |
-| `watchProgress()` | 实测 SDK 分段兼容性，必要时使用已有状态轮询 |
-| `api-config.js` | 关闭本地模式，配置生产环境与服务标识 |
-| Token 和快照缓存 | 按环境、服务与账号隔离 |
-| 微信登录 | 继续保留真实 `wx.login` code 和后端签发 Token |
+| `miniprogram/app.js` | 启动时初始化 CloudBase，失败时由页面显示错误和重试入口 |
+| `miniprogram/lib/backend.js` | 统一 SDK Promise 转发，指定环境和服务，保留用户 Bearer，不包含源站密码 |
+| `miniprogram/lib/data.js` 的 `request()` | 处理 HTTP 错误、JSON 和错误页面，网络失败保留可重试标记 |
+| `watchProgress()` | AnyService 模式使用约 1.2 秒间隔的 `aiStatus` 轮询，原 HTTP 模式仍支持分段进度 |
+| `api-config.js` | `transport: 'anyservice'`、实际环境、`service: 'xinliprod'`、`local: false` |
+| Token 和快照缓存 | 按接入方式、环境、服务隔离；草稿再按用户隔离，快照绑定当前登录凭证 |
+| 微信登录 | 使用真实 `wx.login` code 和后端 Token；并发登录合并，401 后重新登录并且只重试一次 |
+| 离线恢复 | 仅网络错误且当前会话与快照一致时恢复；401、403 不回填旧账号资料 |
+| `tests/cloud.test.cjs` | 覆盖 SDK Header、会话过期、缓存隔离、错误处理、缺少 code 与 HTTP 兼容 |
+| `.github/workflows/test-miniprogram.yml` | 小程序与测试修改自动执行测试，无需因此重新发布后端 |
 
 不能仅把 `baseUrl` 改成环境 ID 或服务标识就认为完成接入。当前后端没有改成直接信任微信身份 Header，也没有开放本地模拟登录。
 
+以后切换开发模式，在项目根目录执行以下命令并重新编译。切换不会迁移本地测试数据到生产。
+
+```powershell
+# 切换到此生产 AnyService
+node configure.cjs --cloud screeching-ant-d3gj009s249ee24cc xinliprod
+# 切回本机模拟器；然后按原方式启动本地后端
+node configure.cjs --local
+```
+
+旧 HTTP 模式的已登录用户草稿会按原账号读取并保存到新的隔离缓存；生产云环境不会读取这些本机草稿。旧登录凭证和快照不自动跨模式迁移。
+
 ## 17. 已验证范围与仍待完成项
 
-已经实际完成服务器部署、空库初始化、80 项测试、GitHub SSH 自动发布、内部健康与鉴权检查、公网可达性与无凭证拒绝检查、生产模型接口调用、每日备份和恢复演练。最新 Actions 第 2 次执行全部通过。真实微信用户尚未登录此生产后端，邀请码、跨账号协作和小程序界面仍需在接入后验证。
+已经实际完成服务器部署、空库初始化、GitHub SSH 自动发布、内部健康与鉴权检查、公网可达性与无凭证拒绝检查、生产模型接口调用、每日备份和恢复演练。小程序接入后，本机全部 89 项测试通过，并在微信开发者工具中使用真实 `wx.login` 完成生产登录，首页读取成功（无错误、0 个计划、0 条待办）。邀请码、跨账号协作和真机界面仍需在体验版验证。
 
-公网 IP 的可信 HTTPS 回源和自动续期已完成。当前仍需完成 AnyService 服务创建、小程序请求层适配与真实微信验证，尤其需要实际验证 AnyService 对该 IP 证书的回源兼容性。异机备份也需要补齐。本文不会将这些项目标成已上线。
+公网 IP 的可信 HTTPS 回源和自动续期已完成。实际 SDK 首次调用返回 503，服务器日志确认 `no shared cipher`；改签 RSA 3072 证书后，已能到达源站，随后发现控制台重复添加 Basic 前缀导致 403。用户替换为不带前缀的长字符串并保存后，配置生效，SDK 健康检查返回 200。更新配置后曾短暂观察到 200 与 403 交替，后续复测健康、鉴权与完整 AI 任务均已通过。
+
+完整 AI 验证使用当前登录账号的专用临时描述：“自动化接入验证：今天在家整理书桌……”。从实际 AI 页提交，经 SDK 发起任务与状态轮询，最终显示“确认草稿”，得到 5 条待办，没有点击发布或创建正式计划。通过 `aiDrop` 清理了临时对话，并移除了对应设备草稿，回到首页后再次读取生产快照成功。该验证会调用一次真实模型接口，但没有迁移本机测试数据。
+
+仍待完成体验版上传、真机微信验证、双账号邀请与协作，以及异机备份。本文不会将这些项目标成已上线。
 
 ## 18. 排障顺序
 
@@ -506,6 +526,7 @@ curl --noproxy '*' --fail http://175.178.62.55/.well-known/acme-challenge/xinli-
   --required-profile shortlived \
   --webroot --webroot-path /var/lib/xinli-acme \
   --ip-address 175.178.62.55 --cert-name xinli-origin \
+  --key-type rsa --rsa-key-size 3072 \
   --config-dir /etc/xinli/letsencrypt \
   --work-dir /var/lib/xinli-acme-work \
   --logs-dir /var/log/xinli-acme
@@ -519,7 +540,22 @@ curl --noproxy '*' --fail http://175.178.62.55/.well-known/acme-challenge/xinli-
 - 私钥：`/etc/xinli/letsencrypt/live/xinli-origin/privkey.pem`。
 - 续期配置：`/etc/xinli/letsencrypt/renewal/xinli-origin.conf`。
 
-首次签发证书的签发者为 `Let's Encrypt YE2`，IP SAN 为 `175.178.62.55`，有效时间为 2026 年 12 月 25 日 04:54:54 UTC 至 12 月 31 日 20:54:53 UTC。这是首次签发记录，后续实际期限以服务器当前证书为准。
+首次默认签发的是 ECDSA 证书（`Let's Encrypt YE2`），普通 curl 校验通过，但 AnyService 回源实际报 `no shared cipher`。因此已为同一 IP、同一证书名称重新签发 **RSA 3072** 证书，签发者为 `Let's Encrypt YR1`，IP SAN 为 `175.178.62.55`，当前签发有效时间为 2026 年 12 月 25 日 05:53:18 UTC 至 12 月 31 日 21:53:17 UTC。续期配置已保存 `key_type = rsa`、`rsa_key_size = 3072`。这是签发记录，后续实际期限以服务器当前证书为准。
+
+从默认 ECDSA 切换到兼容 RSA 时，实际执行了下面的重签与平滑重载。`--force-renewal` 只用于本次确有必要的更换密钥类型，日常由定时器自动续期，不要反复强制签发。
+
+```bash
+/opt/xinli/certbot-venv/bin/certbot certonly \
+  --non-interactive --agree-tos --register-unsafely-without-email \
+  --required-profile shortlived \
+  --webroot --webroot-path /var/lib/xinli-acme \
+  --ip-address 175.178.62.55 --cert-name xinli-origin \
+  --key-type rsa --rsa-key-size 3072 --force-renewal \
+  --config-dir /etc/xinli/letsencrypt \
+  --work-dir /var/lib/xinli-acme-work \
+  --logs-dir /var/log/xinli-acme
+/usr/local/sbin/xinli-reload-tls
+```
 
 ### 19.4 通过正常发布将 8081 切换到 HTTPS
 

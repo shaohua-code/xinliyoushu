@@ -49,7 +49,7 @@ function service(conversation = createConversationService({})) {
     }
   }
 }
-function device(main, cache = new Map(), { platform = 'ios', local = false } = {}) {
+function device(main, cache = new Map(), { platform = 'ios', local = false, cloud = false } = {}) {
   const calls = [],
     toasts = [],
     nav = [],
@@ -93,9 +93,30 @@ function device(main, cache = new Map(), { platform = 'ios', local = false } = {
     },
   }
   const modules = { '../api-config': { baseUrl: 'https://api.test', local }, './planner': require('../miniprogram/lib/planner') }
+  if (cloud) {
+    modules['../api-config'] = { transport: 'anyservice', env: 'test-env', service: 'xinliprod', local: false }
+    wx.canIUse = () => true
+    wx.cloud = {
+      init() {},
+      callContainer: ({ path, data, header }) => {
+        assert.equal(header['X-AnyService-Name'], 'xinliprod')
+        assert.equal(header['X-WX-SERVICE'], 'tcbanyservice')
+        assert(!header['X-AnyService-Authorization'])
+        if (path === '/api/auth/login') return Promise.resolve({ statusCode: 200, data: { ok: true, token: 'test-token' } })
+        assert.equal(path, '/api/data')
+        assert.equal(header.Authorization, 'Bearer test-token')
+        calls.push(clone(data))
+        return main(clone(data)).then(result => ({ statusCode: result.ok ? 200 : result.status || 400, data: clone(result) }))
+      },
+    }
+    wx.request = () => { throw Error('Cloud requests must not use HTTP transport') }
+  }
   modules['../../lib/planner'] = modules['./planner']
   wx.requirePrivacyAuthorize = () => nav.push('privacy prompt')
   const common = { wx, require: (name) => modules[name], setInterval: () => 1, clearInterval() {}, setTimeout: setImmediate }
+  const backend = {}
+  vm.runInNewContext(read('miniprogram/lib/backend.js'), { ...common, module: backend })
+  modules['./backend'] = backend.exports
   const exports = {}
   vm.runInNewContext(read('miniprogram/lib/data.js'), { ...common, module: exports })
   const d = (modules['../../lib/data'] = exports.exports)
@@ -570,8 +591,8 @@ test('退出表单后恢复自填地点、天数和补充说明，设备无缓�
   assert.equal(clean.calls.filter(({ action }) => action === 'aiStart').length, 0)
 })
 
-test('AI 页面轮询后台任务，收到结果后显示可编辑草稿', async () => {
-  const client = device(service()('background'))
+test('AI 页面经 AnyService 轮询后台任务，支持分段的设备也不直连源站，草稿确认前不创建计划', async () => {
+  const client = device(service()('background'), new Map(), { cloud: true })
   const page = client.page('ai')
   page.onLoad({})
   await page.onShow()

@@ -36,7 +36,7 @@
 
 打开 Docker Desktop，在项目根目录运行 `npm run local`。命令会启动 PostgreSQL、执行迁移，并在 `127.0.0.1:3000` 提供接口。数据库只监听本机 `127.0.0.1:55432`，数据保存在 Docker 卷 `xinli-local_postgres-data`。本机密码和会话密钥保存在 `.local/secrets.json`。
 
-在微信开发者工具里打开并编译项目即可。当前小程序配置指向电脑本机，适用于电脑上的模拟器。
+当前仓库小程序默认接入生产 AnyService。要使用本机后端，先运行 `node configure.cjs --local`，再在微信开发者工具里编译，适用于电脑上的模拟器。本机测试数据保留在本地数据库中。
 
 ## 两台手机同 Wi-Fi 联调
 
@@ -52,6 +52,8 @@
 首次升级会在一个事务中把旧的 JSON 计划表改名为 `xl_plans_legacy`，再把计划、成员、待办和邀请写入新表。旧表保留供核对，原有资料仍存放在 `xl_users`。旧计划没有独立的创建时间时，以原更新时间填充。
 
 ## 后续部署
+
+生产部署、HTTPS、自动发布和维护步骤见 [生产部署文档](../docs/生产部署-腾讯轻量服务器与CloudBase-AnyService.md)。切回生产配置可运行 `node configure.cjs --cloud screeching-ant-d3gj009s249ee24cc xinliprod`，然后重新编译小程序。源站凭证和模型密钥不放入小程序。
 
 后端配置 `DATABASE_URL`、`WECHAT_APPID`、`WECHAT_APP_SECRET`、`SESSION_SECRET`，可选配置 `PORT`。先运行 `npm run migrate`，再运行 `npm start`。
 

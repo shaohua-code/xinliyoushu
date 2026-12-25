@@ -1,4 +1,6 @@
 module.exports = {
-  baseUrl: 'http://127.0.0.1:3000',
-  local: true,
+  "transport": "anyservice",
+  "env": "screeching-ant-d3gj009s249ee24cc",
+  "service": "xinliprod",
+  "local": false
 }

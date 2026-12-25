@@ -1,4 +1,5 @@
 const conf = require('../api-config')
+const backend = require('./backend')
 // Keep theme indexes stable for saved preferences.
 const palettes = [
   { name: '珊瑚红', accent: '#AC4845', soft: '#FFF5F3', mark: '#F19083', button: '#FFE0DA', active: '#FFD0C8', pressed: '#873A36' },
@@ -60,7 +61,7 @@ function task(title, owner, due, time, steps, note = '') {
 
 const db = { me: '', plans: [], users: [], theme: defaultTheme, jobs: [], inputs: {} }
 const me = () => db.me
-const key = () => ['xinli-v2', conf.baseUrl, db.me].join(':')
+const key = () => ['xinli-v3', backend.scope, db.me].join(':')
 const save = () => {
   if (!db.me) return
   try {
@@ -106,52 +107,52 @@ const palette = () => ({
 let seq = 0,
   applied = 0,
   restored = false,
-  token = ''
-const authKey = () => ['xinli-token-v1', conf.baseUrl].join(':')
-// 快照缓存按后端地址隔离：冷启动先渲染上次的资料，再后台静默刷新
-const snapshotKey = () => ['xinli-snapshot-v1', conf.baseUrl].join(':')
-function request(path, data, authenticated = true) {
-  return new Promise((resolve, reject) => {
-    wx.request({
-      url: conf.baseUrl + path,
-      method: 'POST',
-      timeout: 15000,
-      data,
-      header: authenticated && token ? { Authorization: 'Bearer ' + token } : {},
-      success: (response) => {
-        const body = response.data || {}
-        if (response.statusCode >= 200 && response.statusCode < 300 && body.ok) return resolve(body)
-        const error = Error(body.message || '服务器暂时不可用，请稍后重试')
-        error.status = response.statusCode
-        reject(error)
-      },
-      fail: (error) => {
-        const failure = Error(error.message ||
-          (error.errMsg?.includes('timeout') ? '请求超时，请稍后重试' : '无法连接服务器，请稍后重试'))
-        failure.transport = true
-        reject(failure)
-      },
-    })
-  })
+  token = '',
+  loggingIn = null
+const authKey = () => ['xinli-token-v2', backend.scope].join(':')
+// 快照同时绑定环境、服务和登录凭证，禁止跨账号或鉴权失败时恢复旧资料。
+const snapshotKey = () => ['xinli-snapshot-v2', backend.scope].join(':')
+async function request(path, data, authenticated = true) {
+  const response = await backend.send(path, data, authenticated && token ? { Authorization: 'Bearer ' + token } : {})
+  let body = response.data || {}
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body) } catch { body = {} }
+  }
+  if (response.statusCode >= 200 && response.statusCode < 300 && body?.ok) return body
+  const error = Error(body?.message || (backend.cloud && response.statusCode === 403
+    ? '云服务访问未通过，请检查服务接入配置' : '服务器暂时不可用，请稍后重试'))
+  error.status = response.statusCode
+  throw error
 }
-async function login() {
+function login(force = false) {
+  if (loggingIn) return loggingIn
+  loggingIn = authenticate(force).finally(() => { loggingIn = null })
+  return loggingIn
+}
+async function authenticate(force) {
+  backend.initialize()
   if (conf.local) {
     const platform = wx.getDeviceInfo?.()?.platform
     if (platform && platform !== 'devtools')
       throw Error('手机需连接局域网联调后端或线上后端，请联系发起人')
   }
-  try {
-    token = wx.getStorageSync(authKey()) || ''
-  } catch {
-    token = ''
+  if (!force && !token) {
+    try {
+      token = wx.getStorageSync(authKey()) || ''
+    } catch {
+      token = ''
+    }
   }
   if (token) return
-  if (!conf.baseUrl || /example\.com$/i.test(conf.baseUrl)) throw Error('请先配置后端 HTTPS 域名')
   const result = conf.local
     ? await request('/api/auth/local', {}, false)
     : await new Promise((resolve, reject) => {
-        wx.login({ success: resolve, fail: reject })
-      }).then(({ code }) => request('/api/auth/login', { code }, false))
+        wx.login({ success: resolve, fail: () => reject(Error('微信登录未完成，请稍后重试')) })
+      }).then(({ code }) => {
+        if (!code) throw Error('微信登录未完成，请重试')
+        return request('/api/auth/login', { code }, false)
+      })
+  if (typeof result.token !== 'string' || !result.token) throw Error('登录未完成，请稍后重试')
   token = result.token
   try {
     wx.setStorageSync(authKey(), token)
@@ -159,18 +160,32 @@ async function login() {
 }
 async function call(action, params = {}) {
   await login()
+  const usedToken = token
   try {
     const result = await request('/api/data', { ...params, action })
     return result.data
   } catch (err) {
-    if (/登录状态已失效/i.test(err.message || '')) {
-      token = ''
+    if (err.status === 401) {
+      forgetSession(usedToken)
+      await login(true)
+      const refreshedToken = token
       try {
-        wx.removeStorageSync(authKey())
-      } catch {}
+        const result = await request('/api/data', { ...params, action })
+        return result.data
+      } catch (retryError) {
+        if (retryError.status === 401) forgetSession(refreshedToken)
+        throw retryError
+      }
     }
     console.error('xinli request failed', err.message)
     throw err
+  }
+}
+function forgetSession(expected) {
+  if (token !== expected) return
+  token = ''
+  for (const storageKey of [authKey(), snapshotKey()]) {
+    try { wx.removeStorageSync(storageKey) } catch {}
   }
 }
 // 应用一份快照；仅在账号变化或首次加载时恢复本机偏好并重启 AI 任务跟踪
@@ -183,6 +198,7 @@ function applySnapshot(snapshot) {
     let local
     try {
       local = wx.getStorageSync(key())
+      if (!local && !backend.cloud) local = wx.getStorageSync(['xinli-v2', conf.baseUrl, db.me].join(':'))
     } catch {}
     db.jobs = (local?.jobs || []).map((job) => {
       if (job.status !== '整理中' || job.generationId || job.conversationId) return job
@@ -224,8 +240,8 @@ function hydrateSnapshot() {
   try {
     cached = wx.getStorageSync(snapshotKey())
   } catch {}
-  if (!cached?.me || !Array.isArray(cached.plans)) return false
-  applySnapshot(cached)
+  if (!token || cached?.session !== token || !cached.data?.me || !Array.isArray(cached.data.plans)) return false
+  applySnapshot(cached.data)
   return true
 }
 
@@ -237,11 +253,11 @@ async function sync() {
     applied = request
     applySnapshot(snapshot)
     try {
-      wx.setStorageSync(snapshotKey(), snapshot)
+      wx.setStorageSync(snapshotKey(), { session: token, data: snapshot })
     } catch {}
   } catch (error) {
     // 网络失败且本会话还没有任何数据时，回退到上次的缓存快照，避免整页报错
-    if (db.me || !hydrateSnapshot()) throw error
+    if (!error.transport || db.me || !hydrateSnapshot()) throw error
   }
 }
 const ready = () => (db.me ? Promise.resolve() : sync())
@@ -402,7 +418,7 @@ function applyDraft(j, draft) {
 const waitForConversation = () => new Promise((resolve) => setTimeout(resolve, 1200))
 const following = new Set()
 function watchProgress(job) {
-  if (!wx.canIUse?.('RequestTask.onChunkReceived')) return waitForConversation()
+  if (backend.cloud || !wx.canIUse?.('RequestTask.onChunkReceived')) return waitForConversation()
   return new Promise((resolve) => {
     let buffer = ''
     let received = false

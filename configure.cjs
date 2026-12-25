@@ -14,11 +14,18 @@ function writeApiConfig(config) {
 }
 
 if (require.main === module) {
-  const [appid, baseUrl] = process.argv.slice(2)
+  const [appid, baseUrl, service, ...extra] = process.argv.slice(2)
+  if (extra.length) throw Error('配置参数过多')
   if (appid === '--local' && !baseUrl) {
     writeApiConfig({ baseUrl: 'http://127.0.0.1:3000', local: true })
     console.log('已切换小程序至本机模拟器。')
+  } else if (appid === '--cloud') {
+    if (!/^[a-zA-Z0-9-]+$/.test(baseUrl || '') || !/^[a-zA-Z0-9_]+$/.test(service || ''))
+      throw Error('用法：node configure.cjs --cloud <环境ID> <服务标识>，切勿传入密钥')
+    writeApiConfig({ transport: 'anyservice', env: baseUrl, service, local: false })
+    console.log('已切换小程序至 CloudBase AnyService，请重新编译。')
   } else {
+    if (service) throw Error('HTTPS 配置只需要 AppID 和后端域名')
     if (!/^wx[0-9a-f]{16}$/i.test(appid || '') || !/^https:\/\/[^/]+$/i.test(baseUrl || ''))
       throw Error('请填写小程序 AppID 和后端 HTTPS 域名，切勿传入密钥')
     const cfg = require('./project.config.json')
