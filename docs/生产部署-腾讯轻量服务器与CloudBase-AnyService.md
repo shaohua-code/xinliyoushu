@@ -9,7 +9,7 @@
 | 服务器 | `175.178.62.55`，Ubuntu 24.04.4 LTS，x86_64 |
 | 地域 | 服务器元数据实测为 `ap-guangzhou`，广州 |
 | 部署方式 | Docker Compose，独立项目 `xinli-prod` |
-| 接入端口 | `8081`，由项目独立的 Nginx 容器提供 |
+| 接入端口 | `HTTPS 8081`，映射到项目独立 Nginx 容器的 443 |
 | 原有服务 | 保留现有 80、443、8080、主机 PostgreSQL 和其他项目容器 |
 | 数据库 | 独立 PostgreSQL 16 容器和持久化卷，生产空库 |
 | 后端验证 | HTTP 健康、数据库迁移、禁用本地登录、业务请求鉴权均通过 |
@@ -18,18 +18,22 @@
 | GitHub 自动部署 | 已配置并实际执行成功，最新重跑的测试、部署与公网检查全部通过 |
 | 定时备份 | 每日 03:15 UTC 开始，附加不超过 5 分钟随机延迟，已启用并手动验证成功 |
 | 备份恢复 | 已恢复到临时库，迁移版本和数据行数核对通过 |
-| 公网入口 | 用户确认已开放端口；本机与 GitHub 外部 HTTP 探测均收到预期的 403，无凭证访问被拒绝 |
-| CloudBase 环境 | 用户提供 `screeching-ant-d3gj009s249ee24cc`，尚未通过控制台或 SDK 核验 |
-| AnyService | 待确认该环境有接入权限、实际服务标识与 HTTPS 源站；未创建或修改接入 |
+| 公网入口 | HTTPS 证书可信；无凭证返回 403，正确源站凭证返回 200，GitHub 公网检查成功 |
+| TLS 与续期 | 已签发 Let's Encrypt 公网 IP 证书，独立定时器每日检查续期 4 次；手动服务执行成功 |
+| CloudBase 环境 | `screeching-ant-d3gj009s249ee24cc`；用户确认可以打开 AnyService 新建入口，尚未通过 SDK 核验 |
+| 域名 | 用户暂无域名；当前使用可信公网 IP 证书，无需购买域名即可加密回源 |
+| AnyService | 待在上述环境实际创建服务，建议标识 `xinli_prod`；本次未通过控制台自动创建 |
 | 小程序发布 | 当前仍为原有本地配置，尚未适配和发布 AnyService 版本 |
 
 首次成功的自动部署记录为 [GitHub Actions 51719572444](https://github.com/shaohua-code/xinliyoushu/actions/runs/51719572444)，发布提交为 `87d527271589ba4309e7d44d4d9ba2dc6322e9b8`。
 
 之后的 [Actions 51720527184](https://github.com/shaohua-code/xinliyoushu/actions/runs/51720527184) 已完成测试与服务器部署，新增的公网检查超时，因此整次流程标记为失败。该次发布的 `b1adbdb6acab40dd64e8401d14ca104f68cb6f80` 已通过服务器内部健康检查。后续生效版本以服务器的 `current.env` 和 Actions 对应步骤共同判断，不能把公网失败理解为数据库丢失或所有容器停机。
 
-最终核对时，实际运行版本为 `edad7b504b6d1ab9f1a5837ea79a5728fbf539c0`。用户确认开放端口后，本机从公网访问 `http://175.178.62.55:8081/healthz` 得到预期的 403。随后重新运行 [Actions 51721891777 的第 2 次执行](https://github.com/shaohua-code/xinliyoushu/actions/runs/51721891777/attempts/2)，测试、同版本部署验证与公网检查全部成功，流程于 2026 年 12 月 25 日 05:43:59 UTC（北京时间 13:43:59）记录为成功。
+HTTPS 升级前运行版本为 `edad7b504b6d1ab9f1a5837ea79a5728fbf539c0`。用户确认开放端口后，本机从公网访问当时的 HTTP 入口得到预期的 403。随后重新运行 [Actions 51721891777 的第 2 次执行](https://github.com/shaohua-code/xinliyoushu/actions/runs/51721891777/attempts/2)，测试、同版本部署验证与公网检查全部成功，流程于 2026 年 12 月 25 日 05:43:59 UTC（北京时间 13:43:59）记录为成功。
 
 三个项目容器正常运行，应用和数据库健康检查通过，每日备份定时器为 active。服务器复核的数据库迁移、HTTP、本地登录禁用与鉴权检查均通过。此前核对的生产库计划和 AI 对话均为零，生产数据库使用新建空库，本地测试数据保留原处。此次重跑验证同一部署版本，没有为重试创建新的应用发布。
+
+随后为无域名场景完成公网 IP 的可信 HTTPS 部署。**当前实际版本为 `cc011f4bb1479bb7ec21d1f003d5221773ba63b8`**，对应 [Actions 51735543082](https://github.com/shaohua-code/xinliyoushu/actions/runs/51735543082) 全部成功。实际访问地址为 `https://175.178.62.55:8081`。本机系统信任链校验结果为 0，无凭证健康检查返回 403；使用正确源站凭证的独立公网 HTTPS 请求返回 200 和 `ok: true`，未关闭证书校验。
 
 ## 2. 实际架构和边界
 
@@ -46,15 +50,15 @@ GitHub Actions 安装依赖、运行测试、检查 Shell 语法
   ↓
 构建镜像 → 备份数据库 → 迁移 → 启动 → 内部验证
   ↓
-外部验证 8081 无凭证返回 403
+外部验证 HTTPS 证书可信，8081 无凭证返回 403
 
 小程序的后续接入
   ↓ wx.cloud.callContainer
 CloudBase AnyService
   ↓ 公网源站模式，连接广州服务器
-175.178.62.55:8081
+https://175.178.62.55:8081
   ↓ 验证 X-AnyService-Authorization
-项目 Nginx
+项目 Nginx TLS:443
   ↓ Authorization 中继续保留用户 Bearer Token
 Node.js:3000
   ↓
@@ -63,7 +67,7 @@ Node.js:3000
 
 3000 和项目数据库的 5432 均未发布到主机。本机服务器已有的其他 PostgreSQL 端口不属于这个项目，本次没有调整其网络配置。
 
-8081 当前使用 HTTP。HTTP 回源不具备 TLS 加密，源站 Basic 凭证也不能替代加密。生产业务正式对外使用前，应确定 HTTPS 回源方案或经核实的受保护网络方案。服务器现有 IP 证书为自签名证书，本次没有将它当成可信证书复用，也没有关闭证书校验。
+8081 已升级为 HTTPS，使用独立签发的 Let's Encrypt 公网 IP 证书。项目没有复用其他应用的自签名证书。证书使用约 160 小时的短有效期，已配置每日 4 次自动续期检查和 Nginx 重载，详见第 19 节。此前的 HTTP 8081 已不再作为业务入口。
 
 ## 3. 为什么 AnyService 需要单独确认
 
@@ -89,6 +93,8 @@ Node.js:3000
 | `deploy/backup.sh` | 备份当前生产数据库 |
 | `deploy/rollback.sh` | 回滚至上一份验证成功的应用镜像 |
 | `deploy/xinli-backup.service`、`deploy/xinli-backup.timer` | 每日定时备份 |
+| `deploy/reload-tls.sh` | 在部署锁保护下校验证书配置、重载项目 Nginx 并验证服务 |
+| `deploy/xinli-tls-renew.service`、`deploy/xinli-tls-renew.timer` | 独立检查证书续期，每次成功检查后重载并验证 |
 | `deploy/smoke-ai.cjs` | 独立测试账号验证 AI 后台任务，完成后移除测试对话 |
 | `.gitattributes` | 确保 Shell 等文件以 Linux 换行保存 |
 
@@ -115,6 +121,8 @@ ssh.exe root@175.178.62.55
 - 现有业务使用的 80、443、8080、8000、5050 和 PostgreSQL 端口。
 
 因此本项目选择了独立的 8081，未替换主机上的现有 Nginx 服务。主机自带 Node.js 18 没有改动，本项目使用容器内的 Node.js 22。
+
+后续签发 IP 证书时，仅在主机 Nginx 的 IP 地址 HTTP 虚拟主机中增加 ACME 验证路径，并将原重定向放入 `location /`。原有业务 URL 继续保持原重定向，其他项目的 HTTPS 配置未替换。修改前已备份，具体路径和配置见第 19 节。
 
 ## 6. 准备主机和上传代码
 
@@ -150,6 +158,7 @@ bash "/opt/xinli/releases/$version/deploy/bootstrap.sh"
 | `XINLI_DB_PASSWORD` | 自动随机生成的应用数据库账号密码 |
 | `SESSION_SECRET` | 自动随机生成并长期保留的登录凭证签名密钥 |
 | `ORIGIN_PASSWORD` | 自动随机生成的 AnyService 源站访问密码 |
+| `ORIGIN_HOST` | 当前为 `175.178.62.55`，用于 TLS 证书的身份校验 |
 | `WECHAT_APPID` | 项目 AppID `wxa5d03bb4281cd52b` |
 | `WECHAT_APP_SECRET` | 用户通过本地文件提供后，经 SSH 加密传入服务器 |
 | `AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY` | 沿用本项目已配置的模型服务 |
@@ -172,6 +181,8 @@ sudo chmod 600 /etc/xinli/prod.env
 
 ## 8. 首次部署在服务器执行了什么
 
+当前仓库默认使用 HTTPS。在新主机上执行本节前，须先按第 19 节准备可信证书、独立 Certbot 和 `ORIGIN_HOST`。脚本会在重建服务前检查证书存在且至少还有一小时有效期。
+
 ```bash
 bash "/opt/xinli/releases/$version/deploy/deploy.sh" "$version"
 ```
@@ -190,7 +201,7 @@ bash "/opt/xinli/releases/$version/deploy/deploy.sh" "$version"
 10. 检查迁移记录、HTTP 健康、本地登录禁用、无登录请求返回 401。
 11. 检查 Nginx 配置，以及带凭证返回 200、无凭证返回 403。
 12. 验证通过后记录当前与上一版本，更新 `current` 链接。
-13. 安装并启用每日备份定时器，记录发布历史。
+13. 安装并启用每日备份与 TLS 续期定时器，记录发布历史。同一版本重新验证时也会补装这些维护任务。
 
 首次代理启动时发现长 Basic 凭证超过默认 Nginx map 哈希桶容量，已在配置中加入 `map_hash_bucket_size 256` 并验证解决。该修复已经提交到仓库。
 
@@ -217,10 +228,10 @@ ufw allow 8081/tcp comment "Xinli AnyService origin"
 在外部电脑执行以下命令，无凭证时应得到 403。
 
 ```powershell
-curl.exe --noproxy "*" --max-time 15 -i http://175.178.62.55:8081/healthz
+curl.exe --noproxy "*" --max-time 15 -i https://175.178.62.55:8081/healthz
 ```
 
-直接在浏览器打开这个地址看到 403 属于预期结果。带正确源站凭证的服务器内部检查返回 200；不通过当前 HTTP 公网入口发送真实凭证。
+直接在浏览器打开这个 HTTPS 地址看到 403 属于预期结果。带正确源站凭证的服务器内部与公网 HTTPS 检查均返回 200。证书必须正常验证，不使用 `-k`、`--insecure` 或忽略证书错误。
 
 不要把带完整 Basic 凭证的请求命令粘贴到聊天或公开问题记录。
 
@@ -343,19 +354,21 @@ bash /opt/xinli/current/deploy/rollback.sh
 
 脚本会先备份当前数据库，再启动上一份验证成功的应用与代理配置，检查后更新当前版本记录。
 
+脚本拒绝回滚到 HTTPS 升级前的 HTTP 发布，避免切回未加密源站。当前紧邻的上一版属于 HTTP 版本，因此在产生下一份成功的 HTTPS 发布前，一键回滚会明确拒绝；如需修复应用，应保留 HTTPS 配置发布修复版本。
+
 回滚只切换应用版本，不撤销数据库迁移或业务数据。如果将来有与旧代码不兼容的数据库结构变更，需单独设计迁移恢复方案。
 
 不要执行 `docker compose down -v` 或随意清理 `xinli_prod_postgres_data`，否则会删除项目数据库数据。
 
 ## 15. AnyService 后续连接步骤
 
-用户已提供 CloudBase 环境 ID：`screeching-ant-d3gj009s249ee24cc`。它是环境标识，不是访问密钥。以下控制台创建与 SDK 验证尚未执行；仍需确认此环境属于当前小程序、可以使用 AnyService，并确定 HTTPS 源站地址。
+用户已提供 CloudBase 环境 ID：`screeching-ant-d3gj009s249ee24cc`，并确认能打开 AnyService 新建入口。它是环境标识，不是访问密钥。以下服务创建与 SDK 验证尚未执行；仍需确认此环境与当前小程序的关联。
 
-1. 在云开发控制台选择 `screeching-ant-d3gj009s249ee24cc`，确认已关联此小程序，并能打开 AnyService 的“新建服务接入”。
-2. 新建 AnyService，服务标识建议 `xinli_prod`。
+1. 在云开发控制台选择 `screeching-ant-d3gj009s249ee24cc`，确认已关联此小程序，打开 AnyService 的“新建服务接入”。
+2. 服务名称填“心里有数生产后端”，服务标识建议填 `xinli_prod`。若已创建其他标识，应使用真实标识并同步小程序配置。
 3. 因服务器位于广州，选择“公网访问源站”。
-4. 现有 HTTP 接入信息为 `175.178.62.55:8081`。正式业务使用前完成 HTTPS 回源方案。
-5. 源站凭证用户名填 `xinli_origin`，密码从服务器 `ORIGIN_PASSWORD` 字段获取。
+4. 源站协议选 **HTTPS**，源站连接信息填 **`175.178.62.55:8081`**，不带协议前缀或路径。
+5. 配置源站访问凭证。本机 `.local/anyservice-connection.txt` 已通过核验的 SSH 通道生成，包含填写清单、完整 Basic 凭证以及对应用户名和密码，未提交 Git。若界面为一个 Basic 凭证输入框，按页面提示复制完整凭证；若分别提供用户名和密码框，则填写 `xinli_origin` 和文件中的密码。真实凭证只填在 CloudBase 服务端配置中，不放入小程序。管理员也可在服务器编辑器查看 `/etc/xinli/prod.env` 的 `ORIGIN_PASSWORD`，凭证格式为 `Basic Base64(xinli_origin:密码)`。
 6. 确认云防火墙和源站访问正常。
 7. 在小程序初始化对应 CloudBase 环境，通过 SDK 调用 `/healthz`。
 8. 接入用户登录、普通业务请求与 AI 状态轮询。
@@ -397,7 +410,7 @@ AnyService 源站凭证使用 `X-AnyService-Authorization`，业务登录使用 
 
 已经实际完成服务器部署、空库初始化、80 项测试、GitHub SSH 自动发布、内部健康与鉴权检查、公网可达性与无凭证拒绝检查、生产模型接口调用、每日备份和恢复演练。最新 Actions 第 2 次执行全部通过。真实微信用户尚未登录此生产后端，邀请码、跨账号协作和小程序界面仍需在接入后验证。
 
-当前仍需完成 AnyService 配置、小程序请求层适配与真实微信验证。HTTP 回源加密和异机备份也需要补齐。本文不会将这些项目标成已上线。
+公网 IP 的可信 HTTPS 回源和自动续期已完成。当前仍需完成 AnyService 服务创建、小程序请求层适配与真实微信验证，尤其需要实际验证 AnyService 对该 IP 证书的回源兼容性。异机备份也需要补齐。本文不会将这些项目标成已上线。
 
 ## 18. 排障顺序
 
@@ -412,10 +425,133 @@ AnyService 源站凭证使用 `X-AnyService-Authorization`，业务登录使用 
 | 内部正常、外部超时 | 腾讯云 8081 防火墙、系统网络和回源方式 |
 | 无凭证返回 403 | 源站保护的预期行为 |
 | 带凭证仍返回 403 | AnyService 源站凭证是否一致 |
+| HTTPS 证书错误 | 核对使用 HTTPS 8081、IP SAN、证书到期时间和证书链；不忽略校验 |
+| TLS 续期失败 | 查看 xinli-tls-renew.service 日志、主机 80 端口和 ACME 验证路径 |
 | 业务返回 401 | 用户 Bearer Token 是否保留和有效 |
 | 微信登录失败 | AppID、AppSecret、真实 code 和服务器到微信的网络 |
 | AI 调用失败 | 模型接口、额度、模型 ID 和生产服务器出网 |
 | 健康正常但数据异常 | 健康接口只测 HTTP，还要检查数据库和身份 |
 | 空间持续减少 | 发布镜像与备份保留情况，只清理本项目确认无用的资源 |
+
+## 19. 无域名的公网 IP HTTPS：实际配置与续期
+
+本次采用 Let's Encrypt 的公网 IP 证书。官方已支持 IP 证书，并要求短有效期；使用 webroot 验证时 Certbot 至少需要 5.4。证书签发与安装说明见 [Let's Encrypt 官方说明](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)。本次独立安装 Certbot 5.12.1，没有替换主机原有的 Certbot 2.9.0，也没有修改其他网站在 `/etc/letsencrypt` 中的证书。
+
+### 19.1 安装独立证书工具与目录
+
+以下命令在服务器管理员 Bash 中执行。服务器已经具备 Python 3.12 和 venv；新主机若缺少 venv，先安装对应的 `python3-venv` 软件包。
+
+```bash
+python3 -m venv /opt/xinli/certbot-venv
+/opt/xinli/certbot-venv/bin/pip install --disable-pip-version-check certbot==5.12.1
+/opt/xinli/certbot-venv/bin/certbot --version
+install -d -m 0755 /var/lib/xinli-acme/.well-known/acme-challenge
+install -d -m 0700 /etc/xinli/letsencrypt /var/log/xinli-acme
+```
+
+### 19.2 为现有 HTTP 服务添加证书验证路径
+
+本机 IP 的 HTTP 虚拟主机位于 `/etc/nginx/conf.d/iam-ip.conf`。本次原文件已备份到 `/opt/xinli/state/iam-ip.before-acme.conf`。以下是修改后的 **80 端口 server 块**；同文件的 443 块、其他虚拟主机及现有应用配置保留。
+
+```nginx
+server {
+    listen 80 default_server;
+    server_name 175.178.62.55;
+    if ($host != 175.178.62.55) { return 444; }
+
+    # Xinli ACME HTTP-01 validation
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/lib/xinli-acme;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+    location / {
+        return 301 https://175.178.62.55$request_uri;
+    }
+}
+```
+
+必须把原来的 server 级 `return 301` 放到 `location /`，否则验证路径也会被提前重定向。修改后先检查，再平滑重载。配置检查失败时恢复备份，不能带错误重载。
+
+```bash
+nginx -t
+systemctl reload nginx
+printf 'xinli-acme-route-ok' > /var/lib/xinli-acme/.well-known/acme-challenge/xinli-route-check
+chmod 0644 /var/lib/xinli-acme/.well-known/acme-challenge/xinli-route-check
+curl --noproxy '*' --fail http://175.178.62.55/.well-known/acme-challenge/xinli-route-check
+```
+
+实测该路径返回测试文本，原业务路径仍返回原有的 301 重定向。HTTP 80 必须持续可供 CA 验证，后续自动续期也依赖此路径。该目录只承载验证文本，不放凭证或业务文件。
+
+### 19.3 先测试签发，再申请可信证书
+
+本次先在独立 staging 目录验证签发流程，避免测试证书混入生产目录。
+
+```bash
+/opt/xinli/certbot-venv/bin/certbot certonly --staging \
+  --non-interactive --agree-tos --register-unsafely-without-email \
+  --preferred-profile shortlived \
+  --webroot --webroot-path /var/lib/xinli-acme \
+  --ip-address 175.178.62.55 \
+  --config-dir /etc/xinli/letsencrypt-staging \
+  --work-dir /var/lib/xinli-acme-staging \
+  --logs-dir /var/log/xinli-acme-staging
+```
+
+测试通过后，实际使用以下命令签发生产证书。
+
+```bash
+/opt/xinli/certbot-venv/bin/certbot certonly \
+  --non-interactive --agree-tos --register-unsafely-without-email \
+  --required-profile shortlived \
+  --webroot --webroot-path /var/lib/xinli-acme \
+  --ip-address 175.178.62.55 --cert-name xinli-origin \
+  --config-dir /etc/xinli/letsencrypt \
+  --work-dir /var/lib/xinli-acme-work \
+  --logs-dir /var/log/xinli-acme
+```
+
+本次使用无联系邮箱的 ACME 账号，没有配置邮件提醒。证书私钥只生成并保存在服务器上，没有上传 Git 或 GitHub Secrets。
+
+生产文件路径如下。
+
+- 证书链：`/etc/xinli/letsencrypt/live/xinli-origin/fullchain.pem`。
+- 私钥：`/etc/xinli/letsencrypt/live/xinli-origin/privkey.pem`。
+- 续期配置：`/etc/xinli/letsencrypt/renewal/xinli-origin.conf`。
+
+首次签发证书的签发者为 `Let's Encrypt YE2`，IP SAN 为 `175.178.62.55`，有效时间为 2026 年 12 月 25 日 04:54:54 UTC 至 12 月 31 日 20:54:53 UTC。这是首次签发记录，后续实际期限以服务器当前证书为准。
+
+### 19.4 通过正常发布将 8081 切换到 HTTPS
+
+在 `/etc/xinli/prod.env` 增加 `ORIGIN_HOST=175.178.62.55`，保留原有所有密钥。更新后的 Compose 将 `8081:443` 映射到项目 Nginx，并只读挂载独立证书目录。Nginx 使用 TLS 1.2 和 1.3，继续校验源站凭证。
+
+本次先通过 Shell 语法、Compose 配置检查、使用真实证书的独立 Nginx 配置检查和本机 80 项测试，再提交并推送 `cc011f4bb1479bb7ec21d1f003d5221773ba63b8`，由 GitHub Actions 完成实际发布。公网步骤改为验证 HTTPS，证书链或 IP 身份校验失败时流程会失败。没有使用跳过证书校验的参数。
+
+服务器内部检查使用 `--connect-to` 连本机端口，同时保留 `175.178.62.55` 的证书身份校验。独立公网检查也已验证正确凭证得到 200。源站凭证通过 SSH 读取并保存到本机 `.local/anyservice-connection.txt`，没有打印到聊天，也没有写入发布日志。
+
+### 19.5 自动续期与检查
+
+发布脚本安装 `xinli-tls-renew.service` 与 `xinli-tls-renew.timer`。定时器在每日 00、06、12、18 点 UTC 检查续期，附加不超过 10 分钟的随机延迟，错过时补执行。北京时间对应 08、14、20、02 点。
+
+Certbot 按续期条件决定是否换证；每次检查成功后，`ExecStartPost` 都会执行 `/usr/local/sbin/xinli-reload-tls`。该脚本取得部署锁，检查项目 Nginx、平滑重载，再运行完整服务验证。因此，即使之前因部署并发导致重载失败，下一次检查也会重试重载，不需要等待再次签发证书。
+
+```bash
+systemctl is-active xinli-tls-renew.timer
+systemctl list-timers xinli-tls-renew.timer --no-pager
+systemctl start xinli-tls-renew.service
+systemctl show xinli-tls-renew.service -p Result
+journalctl -u xinli-tls-renew.service --since today --no-pager
+openssl x509 -in /etc/xinli/letsencrypt/live/xinli-origin/fullchain.pem \
+  -noout -issuer -dates -ext subjectAltName
+```
+
+本次手动执行服务返回 `Result=success`，定时器为 active；`renew --dry-run` 续期演练也已成功。以下命令在测试 CA 上演练续期，不替换当前可信生产证书。
+
+```bash
+/opt/xinli/certbot-venv/bin/certbot renew --dry-run \
+  --config-dir /etc/xinli/letsencrypt \
+  --work-dir /var/lib/xinli-acme-work \
+  --logs-dir /var/log/xinli-acme
+```
 
 完整操作结果以服务器状态、Actions 运行记录和本文更新为准。真实密码、访问令牌和私钥始终不写入文档。
