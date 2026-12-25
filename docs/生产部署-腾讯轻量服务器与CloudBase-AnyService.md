@@ -19,7 +19,8 @@
 | 定时备份 | 每日 03:15 UTC 开始，附加不超过 5 分钟随机延迟，已启用并手动验证成功 |
 | 备份恢复 | 已恢复到临时库，迁移版本和数据行数核对通过 |
 | 公网入口 | 用户确认已开放端口；本机与 GitHub 外部 HTTP 探测均收到预期的 403，无凭证访问被拒绝 |
-| AnyService | 环境 ID 和服务标识尚未提供，未创建或修改接入 |
+| CloudBase 环境 | 用户提供 `screeching-ant-d3gj009s249ee24cc`，尚未通过控制台或 SDK 核验 |
+| AnyService | 待确认该环境有接入权限、实际服务标识与 HTTPS 源站；未创建或修改接入 |
 | 小程序发布 | 当前仍为原有本地配置，尚未适配和发布 AnyService 版本 |
 
 首次成功的自动部署记录为 [GitHub Actions 51719572444](https://github.com/shaohua-code/xinliyoushu/actions/runs/51719572444)，发布提交为 `87d527271589ba4309e7d44d4d9ba2dc6322e9b8`。
@@ -348,9 +349,9 @@ bash /opt/xinli/current/deploy/rollback.sh
 
 ## 15. AnyService 后续连接步骤
 
-本节尚未执行，需要用户提供实际环境 ID，并确认环境有 AnyService 权限。
+用户已提供 CloudBase 环境 ID：`screeching-ant-d3gj009s249ee24cc`。它是环境标识，不是访问密钥。以下控制台创建与 SDK 验证尚未执行；仍需确认此环境属于当前小程序、可以使用 AnyService，并确定 HTTPS 源站地址。
 
-1. 在云开发控制台确认环境已关联此小程序。
+1. 在云开发控制台选择 `screeching-ant-d3gj009s249ee24cc`，确认已关联此小程序，并能打开 AnyService 的“新建服务接入”。
 2. 新建 AnyService，服务标识建议 `xinli_prod`。
 3. 因服务器位于广州，选择“公网访问源站”。
 4. 现有 HTTP 接入信息为 `175.178.62.55:8081`。正式业务使用前完成 HTTPS 回源方案。
@@ -363,7 +364,7 @@ bash /opt/xinli/current/deploy/rollback.sh
 示例仅说明目标调用方式，尚未写入小程序。
 
 ```javascript
-wx.cloud.init({ env: '实际CloudBase环境ID' })
+wx.cloud.init({ env: 'screeching-ant-d3gj009s249ee24cc' })
 
 const result = await wx.cloud.callContainer({
   path: '/healthz',
