@@ -1,387 +1,361 @@
-# 心里有数生产部署操作文档
+# 心里有数生产部署、自动发布与维护记录
 
-适用方案为腾讯云轻量应用服务器承载 Node.js 后端和 PostgreSQL，通过 CloudBase AnyService 供微信小程序访问。核实日期为 2026 年 12 月 25 日。
+本文记录本项目在腾讯云服务器上的实际部署。核实日期为 2026 年 12 月 25 日。数据库使用独立空库，本机测试数据没有迁移。本文不记录密码、密钥或完整访问凭证。
 
-本次只新增本文档。文中的服务器配置文件、命令和小程序调用示例均未执行，项目代码和当前本机联调配置没有修改。
+## 1. 当前实际状态
 
-## 1. 开始前先确认 AnyService 是否可用
+| 项目 | 实际结果 |
+| --- | --- |
+| 服务器 | `175.178.62.55`，Ubuntu 24.04.4 LTS，x86_64 |
+| 地域 | 服务器元数据实测为 `ap-guangzhou`，广州 |
+| 部署方式 | Docker Compose，独立项目 `xinli-prod` |
+| 接入端口 | `8081`，由项目独立的 Nginx 容器提供 |
+| 原有服务 | 保留现有 80、443、8080、主机 PostgreSQL 和其他项目容器 |
+| 数据库 | 独立 PostgreSQL 16 容器和持久化卷，生产空库 |
+| 后端验证 | HTTP 健康、数据库迁移、禁用本地登录、业务请求鉴权均通过 |
+| AI 接口 | 生产模型接口实测成功，约 4.4 秒，未切换备用接口 |
+| AI 业务任务 | 使用独立临时测试账号，后台生成约 24 秒完成，返回 2 项待办，测试对话已移除 |
+| GitHub 自动部署 | 已配置并实际执行成功；后续另加公网检查，当前公网检查仍待通过 |
+| 定时备份 | 每日 03:15 UTC 开始，附加不超过 5 分钟随机延迟，已启用并手动验证成功 |
+| 备份恢复 | 已恢复到临时库，迁移版本和数据行数核对通过 |
+| 公网入口 | 服务器内访问正常，GitHub 外部 HTTP 探测超时，仍需核实腾讯云防火墙 8081 规则 |
+| AnyService | 环境 ID 和服务标识尚未提供，未创建或修改接入 |
+| 小程序发布 | 当前仍为原有本地配置，尚未适配和发布 AnyService 版本 |
 
-**腾讯云已公告，自 2026 年 12 月 30 日起，未开通或使用过 AnyService 的环境将无法启用该服务。已开通或创建过服务的环境可以继续使用。** 操作前在自己的云开发环境中核实是否已有可用服务。对于截止日期后的存量环境能否继续新建接入，以控制台实际权限为准。不要先买完资源，再确认入口是否存在。[官方停止新增公告](https://docs.cloudbase.net/changelog/announcement/anyservice-disable-new)
+首次成功的自动部署记录为 [GitHub Actions 51719572444](https://github.com/shaohua-code/xinliyoushu/actions/runs/51719572444)，发布提交为 `87d527271589ba4309e7d44d4d9ba2dc6322e9b8`。
 
-AnyService 直接选择轻量服务器资源的接入方式目前要求上海地域，而且资源需要在环境所属腾讯云账号下。本文按同账号、上海轻量服务器编写。云开发环境内的新建轻量服务器入口已经调整，需要在独立的轻量应用服务器控制台创建主机。[轻量服务器接入指引](https://docs.cloudbase.net/anyservice/quickstart-lh)、[资源范围说明](https://docs.cloudbase.net/anyservice/faq)、[轻量能力调整公告](https://docs.cloudbase.net/changelog/announcement/lighthouse-adjustment)
+之后的 [Actions 51720527184](https://github.com/shaohua-code/xinliyoushu/actions/runs/51720527184) 已完成测试与服务器部署，新增的公网检查超时，因此整次流程标记为失败。该次发布的 `b1adbdb6acab40dd64e8401d14ca104f68cb6f80` 已通过服务器内部健康检查。后续生效版本以服务器的 `current.env` 和 Actions 对应步骤共同判断，不能把公网失败理解为数据库丢失或所有容器停机。
 
-如果环境无法启用 AnyService，轻量服务器上的后端部署部分仍可使用。入口方案需要另选，官方给出的替代方向是通过云托管转发。本文没有把该方案当成已经部署好的能力，也没有将它混入以下操作步骤。
-
-## 2. 部署完成后是什么结构
+## 2. 实际架构和边界
 
 ```text
-微信小程序
-  │ wx.cloud.callContainer
-  ▼
+推送 main 中的后端或部署文件
+  ↓
+GitHub Actions 安装依赖、运行测试、检查 Shell 语法
+  ↓
+打包该提交的后端、共用 planner.js 和 deploy 目录
+  ↓
+使用固定 SSH 主机指纹与受限部署密钥上传
+  ↓
+服务器校验包路径，执行 deploy.sh
+  ↓
+构建镜像 → 备份数据库 → 迁移 → 启动 → 内部验证
+  ↓
+外部验证 8081 无凭证返回 403
+
+小程序的后续接入
+  ↓ wx.cloud.callContainer
 CloudBase AnyService
-  │ 根据服务标识转发
-  ▼
-上海轻量应用服务器的 80 端口
-  │ Nginx 检查 AnyService 源站访问凭证
-  ▼
-Node.js 后端的 3000 端口，仅容器网络可访问
-  ▼
-PostgreSQL 16，仅容器网络可访问，数据持久化到独立卷
+  ↓ 公网源站模式，连接广州服务器
+175.178.62.55:8081
+  ↓ 验证 X-AnyService-Authorization
+项目 Nginx
+  ↓ Authorization 中继续保留用户 Bearer Token
+Node.js:3000
+  ↓
+独立 PostgreSQL:5432
 ```
 
-本文选择 Ubuntu 24.04 LTS、Docker Compose、单台服务器和单个后端实例。它适合先上线验证业务，服务器故障时仍会整体停服。资源规格可先按 2 核、4 GB 内存预估，再结合 AI 并发、数据库大小和监控调整。这是容量起点，未经过本项目生产压力测试。
+3000 和项目数据库的 5432 均未发布到主机。本机服务器已有的其他 PostgreSQL 端口不属于这个项目，本次没有调整其网络配置。
 
-AnyService 接入可以免去小程序端配置普通请求域名白名单，但需要使用它对应的 SDK 调用方式。**当前项目尚未适配 AnyService，服务器部署完成后，还需要一次小程序请求层改造才能完整上线。** 详见第 9 节。[AnyService 概述](https://docs.cloudbase.net/anyservice/intro)
+8081 当前使用 HTTP。HTTP 回源不具备 TLS 加密，源站 Basic 凭证也不能替代加密。生产业务正式对外使用前，应确定 HTTPS 回源方案或经核实的受保护网络方案。服务器现有 IP 证书为自签名证书，本次没有将它当成可信证书复用，也没有关闭证书校验。
 
-### 关于传输加密
+## 3. 为什么 AnyService 需要单独确认
 
-本文的轻量资源接入示例沿用官方指引中的 HTTP 80 端口。小程序到云入口的加密，不代表云入口到源站也一定是 HTTPS。HTTP 回源时，源站访问凭证和业务请求没有 TLS 加密。若源站经公网访问，应采用 AnyService 的 HTTPS 公网源站方式，并在服务器配置域名与可信证书。直接选择轻量资源时，回源网络属性需向腾讯云确认，本文不将它假定为已验证的私网加密链路。[源站安全配置](https://docs.cloudbase.net/anyservice/usage)、[HTTPS 公网源站接入](https://docs.cloudbase.net/anyservice/quickstart)
+官方公告指出，自 2026 年 12 月 30 日起，未开通或使用过 AnyService 的环境将无法启用该服务，已有环境可继续使用。执行时应先确认自己的环境仍有接入权限。[官方公告](https://docs.cloudbase.net/changelog/announcement/anyservice-disable-new)
 
-## 3. 准备这些信息
+直接选择 Lighthouse 云资源的方式只支持同账号的上海资源。**当前服务器实际位于广州**，所以不能照搬“上海轻量主机直连”的操作，应在可用环境中选择“公网访问源站”。[资源范围说明](https://docs.cloudbase.net/anyservice/faq)、[公网源站指引](https://docs.cloudbase.net/anyservice/quickstart)
 
-| 需要准备 | 用途 |
+小程序仍使用普通 `wx.request` 和本地地址。服务器部署成功后，还要适配请求层、初始化 CloudBase 并上传小程序体验版，才构成完整的小程序上线。
+
+## 4. 仓库中各个部署文件的作用
+
+| 文件 | 用途 |
 | --- | --- |
-| 腾讯云账号下可用的 CloudBase 环境 ID | 小程序初始化云开发环境 |
-| 可用的 AnyService 接入权限 | 将请求转到轻量服务器 |
-| 同账号上海地域轻量服务器及公网 IP | 安装并运行后端 |
-| Ubuntu 24.04 LTS 和服务器 SSH 登录方式 | 执行本文 Linux 命令 |
-| 小程序真实 AppID 与 AppSecret | 当前后端通过微信登录换取用户身份 |
-| 生产 AI 地址、模型 ID、密钥 | 真实 AI 生成能力 |
-| 生产数据是否需要从本地迁移 | 决定首次上线使用空库还是恢复已有数据库 |
+| `.github/workflows/deploy-production.yml` | main 自动发布与手动触发入口 |
+| `deploy/Dockerfile` | 安装生产依赖并打包后端 |
+| `deploy/compose.prod.yaml` | 独立应用、数据库和代理容器 |
+| `deploy/nginx.conf` | 源站凭证校验、Bearer 透传和关闭进度缓冲 |
+| `deploy/prod.env.example` | 生产配置字段模板，不含真实密钥 |
+| `deploy/bootstrap.sh` | 准备主机目录，在新 Ubuntu 24.04 上安装 Docker |
+| `deploy/runtime.sh` | 组合配置、备份与验证的共用函数 |
+| `deploy/deploy.sh` | 构建、备份、迁移、切换版本和检查结果 |
+| `deploy/ci-gateway.sh` | CI 密钥的 SSH 固定命令入口，限制上传格式和发布命令 |
+| `deploy/backup.sh` | 备份当前生产数据库 |
+| `deploy/rollback.sh` | 回滚至上一份验证成功的应用镜像 |
+| `deploy/xinli-backup.service`、`deploy/xinli-backup.timer` | 每日定时备份 |
+| `deploy/smoke-ai.cjs` | 独立测试账号验证 AI 后台任务，完成后移除测试对话 |
+| `.gitattributes` | 确保 Shell 等文件以 Linux 换行保存 |
 
-AppSecret、AI 密钥和服务器密码只在腾讯云控制台或服务器上填写。不要填进小程序、截图、聊天记录或上传压缩包。
+后端 AI 模块引用 `miniprogram/lib/planner.js`。它必须随部署包一起上传，否则会出现 `MODULE_NOT_FOUND`。不需要上传完整小程序、`node_modules` 或 `.local`。
 
-CloudBase 环境需要关联或授权给对应小程序。AnyService 套餐可用性和费用以该环境当前控制台为准，不将服务器套餐费用理解为已经包含全部云开发费用。[AnyService 常见问题](https://docs.cloudbase.net/anyservice/faq)
+## 5. 首次连接服务器
 
-## 4. 创建服务器并安装 Docker
+本次使用 root 用户，通过本地配置文件读取密码并建立 SSH 连接，同时核对电脑已有 `known_hosts` 中的服务器主机密钥。没有关闭主机身份校验。
 
-在腾讯云轻量应用服务器控制台选择上海地域和 Ubuntu 24.04 LTS 系统镜像。本文按新主机编写，已有网站或其他服务的主机需要先检查 80 端口占用。
+本地连接配置位于 `D:\project\xinli-wechat\.local\tencent-deploy.env`，由用户填写。它至少包含 `SSH_PASSWORD` 和 `WECHAT_APP_SECRET` 两项。`.local` 已被 Git 忽略。密码未写入本文和仓库。
 
-在轻量服务器防火墙中设置以下规则，同时检查系统自身防火墙。
+管理员日常也可以在自己的终端使用下面的命令登录，并按 SSH 提示输入密码。
 
-| 端口 | 设置 |
-| --- | --- |
-| TCP 22 | 只允许自己的管理 IP，或使用腾讯云控制台登录 |
-| TCP 80 | 允许 AnyService 回源，具体来源范围按官方提供的信息配置 |
-| TCP 443 | 采用 HTTPS 回源时开放 |
-| TCP 3000、5432、55432 | 不开放公网访问，本文也不将这些容器端口发布到主机 |
-
-没有确认 AnyService 固定出口范围时，不要随意填写一个猜测的 IP。若联调临时开放 80 到所有来源，保留下文的源站凭证检查。Docker 发布的端口可能绕过部分 UFW 规则，不能仅依赖 UFW 限制公网访问。[腾讯云防火墙说明](https://cloud.tencent.com/document/product/1207/44577)、[Docker 防火墙说明](https://docs.docker.com/engine/install/ubuntu/)
-
-下面的服务器命令都在 **Linux Bash** 中运行。先登录服务器，进入管理员终端。
-
-```bash
-sudo -i
-apt-get update
-apt-get install -y ca-certificates curl openssl nano
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
-cat > /etc/apt/sources.list.d/docker.sources <<EOF
-Types: deb
-URIs: https://download.docker.com/linux/ubuntu
-Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
-Components: stable
-Architectures: $(dpkg --print-architecture)
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF
-apt-get update
-apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-systemctl enable --now docker
-docker version
-docker compose version
+```powershell
+ssh.exe root@175.178.62.55
 ```
 
-以上安装方式参考 [Docker 官方 Ubuntu 安装文档](https://docs.docker.com/engine/install/ubuntu/)。如软件下载源访问失败，应先解决服务器到官方源或经过核验的镜像源的连接。
+首次部署前实际检查了以下内容。
 
-## 5. 打包上传后端
+- 系统版本、CPU 架构、内存与磁盘余量。
+- 现有 Docker 容器和已监听端口。
+- 是否已有 `/opt/xinli` 与生产配置文件。
+- Docker Compose 是否可用。
+- 现有业务使用的 80、443、8080、8000、5050 和 PostgreSQL 端口。
 
-在本机 **PowerShell** 的项目根目录执行。将示例 IP 换成自己的服务器 IP。上传账号如为 `ubuntu`，同步替换命令中的 `root`。
+因此本项目选择了独立的 8081，未替换主机上的现有 Nginx 服务。主机自带 Node.js 18 没有改动，本项目使用容器内的 Node.js 22。
+
+## 6. 准备主机和上传代码
+
+本项目代码仓库为 [shaohua-code/xinliyoushu](https://github.com/shaohua-code/xinliyoushu)。
+
+首次手动准备新主机时，先在本机项目根目录打包已经提交的版本。
 
 ```powershell
 Set-Location D:\project\xinli-wechat
-tar.exe -czf "$env:TEMP\xinli-backend-20261225-01.tar.gz" package.json package-lock.json server miniprogram/lib/planner.js
-scp.exe "$env:TEMP\xinli-backend-20261225-01.tar.gz" root@服务器公网IP:/tmp/
+git archive --format=tar.gz --output="$env:TEMP\xinli-release.tar.gz" HEAD package.json package-lock.json server miniprogram/lib/planner.js deploy
+scp.exe "$env:TEMP\xinli-release.tar.gz" root@175.178.62.55:/tmp/xinli-release.tar.gz
+git rev-parse HEAD
 ```
 
-这个压缩包包含后端目录、依赖清单和共用的 `miniprogram/lib/planner.js`。后端 AI 模块直接引用这个共用文件，漏传会导致启动时报 `MODULE_NOT_FOUND`。包内不包含 `.local`、本地数据库、密钥、小程序页面或 `node_modules`。
-
-回到服务器的管理员 Bash 终端。
+记录完整的 40 位提交 ID。下面服务器 Bash 命令中的版本占位值需要替换为它。
 
 ```bash
-install -d -m 0755 /opt/xinli/deploy /opt/xinli/releases/20261225-01
-install -d -m 0700 /etc/xinli /var/backups/xinli
-tar -xzf /tmp/xinli-backend-20261225-01.tar.gz -C /opt/xinli/releases/20261225-01
+version=替换为完整40位提交ID
+install -d -m 0755 "/opt/xinli/releases/$version"
+tar -xzf /tmp/xinli-release.tar.gz -C "/opt/xinli/releases/$version"
+bash "/opt/xinli/releases/$version/deploy/bootstrap.sh"
 ```
 
-## 6. 创建服务器配置
+`bootstrap.sh` 在这台服务器上检测到已有 Docker，所以保留原安装，仅准备项目目录和权限。对全新 Ubuntu 24.04 会使用 Docker 官方软件源安装 Engine 与 Compose 插件。[安装来源](https://docs.docker.com/engine/install/ubuntu/)
 
-本节文件都创建在服务器上。它们仅作为文档示例提供，本地仓库中没有新增这些配置或执行它们。
+## 7. 配置生产环境变量
 
-### 6.1 环境变量与密钥
+生产配置文件实际保存在服务器 `/etc/xinli/prod.env`，权限为 `600 root`。发布代码不会覆盖它。
 
-首次部署执行下面这段命令。已有 `/etc/xinli/prod.env` 时会停止，避免覆盖数据库密码和会话密钥。
-
-```bash
-(
-  set -eu
-  umask 077
-  set -o noclobber
-  cat > /etc/xinli/prod.env <<EOF
-APP_VERSION=20261225-01
-RELEASE_DIR=/opt/xinli/releases/20261225-01
-POSTGRES_PASSWORD=$(openssl rand -hex 32)
-XINLI_DB_PASSWORD=$(openssl rand -hex 32)
-SESSION_SECRET=$(openssl rand -hex 32)
-ORIGIN_PASSWORD=$(openssl rand -hex 32)
-WECHAT_APPID=填写真实的小程序AppID
-WECHAT_APP_SECRET=填写真实的小程序AppSecret
-AI_BASE_URL=填写生产AI接口的HTTPS基础地址
-AI_MODEL=填写服务商提供的模型ID
-AI_API_KEY=填写生产AI密钥
-EOF
-)
-nano /etc/xinli/prod.env
-```
-
-编辑文件时替换所有“填写……”字段。CloudBase、微信登录和模型服务的密钥用途不同，不能互相替代。占位值没有填完前不要启动后端。
-
-| 参数 | 当前项目中的实际作用 |
+| 字段 | 用途和处理方式 |
 | --- | --- |
-| `WECHAT_APPID`、`WECHAT_APP_SECRET` | `/api/auth/login` 调用微信 `jscode2session` |
-| `SESSION_SECRET` | 签发和验证后端自己的登录凭证，需要固定保存 |
-| `XINLI_DB_PASSWORD` | 应用数据库账号密码，由部署配置组装进 `DATABASE_URL` |
-| `POSTGRES_PASSWORD` | PostgreSQL 管理账号密码 |
-| `ORIGIN_PASSWORD` | AnyService 与 Nginx 之间的源站访问凭证 |
-| `AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY` | 后端访问模型服务，不传到小程序 |
+| `POSTGRES_PASSWORD` | 自动随机生成的 PostgreSQL 管理密码 |
+| `XINLI_DB_PASSWORD` | 自动随机生成的应用数据库账号密码 |
+| `SESSION_SECRET` | 自动随机生成并长期保留的登录凭证签名密钥 |
+| `ORIGIN_PASSWORD` | 自动随机生成的 AnyService 源站访问密码 |
+| `WECHAT_APPID` | 项目 AppID `wxa5d03bb4281cd52b` |
+| `WECHAT_APP_SECRET` | 用户通过本地文件提供后，经 SSH 加密传入服务器 |
+| `AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY` | 沿用本项目已配置的模型服务 |
+| `AI_FALLBACK_MODEL`、`AI_REASONING_EFFORT` | 沿用已配置的备用模型和推理参数 |
+| `AI_DEEPSEEK_API_KEY` | 沿用已配置的备用提供方凭证 |
+| `AI_PROXY_URL` | 未复制电脑上的本地代理地址，生产服务器直接访问模型服务 |
 
-`.local/ai.env` 只由本地启动器加载。生产入口 `server/index.js` 不会自动读取这个文件，所以需要通过容器环境变量注入。生产 AI 地址也不能继续指向自己电脑的 `127.0.0.1` 或本机代理。
+当前主接口实际测试成功，没有触发备用提供方。AI 原始凭证不保存在 GitHub Actions 中。
 
-如模型需要 `AI_TOKEN_FIELD`、`AI_DISABLE_THINKING` 或其他可选参数，需同时加入环境文件和下一节 Compose 的 `app.environment`。当前文档只接入基础三个参数，不会因为把其他字段写入环境文件就自动传入容器。
-
-数据库密码和 `SESSION_SECRET` 在更新版本时沿用。修改 Compose 环境变量不会自动修改已有数据库卷中的密码。备份该环境文件时使用受控、加密的备份位置。
-
-### 6.2 Dockerfile
-
-在服务器创建 `/opt/xinli/deploy/Dockerfile`。
-
-```dockerfile
-FROM node:22-bookworm-slim
-ENV NODE_ENV=production
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-COPY --chown=node:node server ./server
-COPY --chown=node:node miniprogram/lib/planner.js ./miniprogram/lib/planner.js
-USER node
-EXPOSE 3000
-CMD ["node", "server/index.js"]
-```
-
-选择 Node.js 22 是为了贴近项目当前本地运行版本。部署时拉取该受支持版本的补丁镜像，后续升级运行时需要重新测试。[Node.js 版本状态](https://nodejs.org/en/about/previous-releases)
-
-### 6.3 Compose
-
-在服务器创建 `/opt/xinli/deploy/compose.prod.yaml`。
-
-```yaml
-name: xinli-prod
-services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: xinli
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置数据库管理密码}
-      XINLI_DB_PASSWORD: ${XINLI_DB_PASSWORD:?请设置应用数据库密码}
-      TZ: Asia/Shanghai
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U postgres -d xinli']
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    logging:
-      driver: json-file
-      options: {max-size: 10m, max-file: '5'}
-
-  app:
-    image: xinli-backend:${APP_VERSION:?请设置发布版本}
-    build:
-      context: ${RELEASE_DIR:?请设置代码目录}
-      dockerfile: /opt/xinli/deploy/Dockerfile
-    restart: unless-stopped
-    init: true
-    stop_grace_period: 30s
-    environment:
-      NODE_ENV: production
-      TZ: Asia/Shanghai
-      PORT: '3000'
-      XINLI_LOCAL_MODE: '0'
-      XINLI_LAN_HOST: 0.0.0.0
-      DATABASE_URL: postgres://xinli:${XINLI_DB_PASSWORD:?请设置应用数据库密码}@postgres:5432/xinli
-      SESSION_SECRET: ${SESSION_SECRET:?请设置会话密钥}
-      WECHAT_APPID: ${WECHAT_APPID:?请设置小程序AppID}
-      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:?请设置小程序AppSecret}
-      AI_BASE_URL: ${AI_BASE_URL:?请设置AI地址}
-      AI_MODEL: ${AI_MODEL:?请设置模型ID}
-      AI_API_KEY: ${AI_API_KEY:?请设置AI密钥}
-    depends_on:
-      postgres: {condition: service_healthy}
-    healthcheck:
-      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/healthz").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
-      interval: 20s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-    logging:
-      driver: json-file
-      options: {max-size: 10m, max-file: '5'}
-
-  nginx:
-    image: nginx:stable-alpine
-    restart: unless-stopped
-    ports:
-      - '80:80'
-    volumes:
-      - /opt/xinli/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - /etc/xinli/anyservice-credentials.conf:/etc/nginx/anyservice-credentials.conf:ro
-    depends_on:
-      app: {condition: service_healthy}
-    logging:
-      driver: json-file
-      options: {max-size: 10m, max-file: '5'}
-
-volumes:
-  postgres-data:
-    name: xinli_prod_postgres_data
-```
-
-不复用本地 `compose.local.yaml` 或 `npm run local`。本地启动器会启用专用本机账号、写本机偏好和处理本地 Docker 环境，生产需要使用上面的正式入口。
-
-`restart` 负责进程退出后的拉起，健康检查负责显示状态。容器处于 `unhealthy` 但主进程还活着时，Compose 不会仅凭健康状态自动重启，需要监控告警并排查。
-
-### 6.4 Nginx 回源配置
-
-在服务器创建 `/opt/xinli/deploy/nginx.conf`。
-
-```nginx
-map $http_x_anyservice_authorization $anyservice_allowed {
-    default 0;
-    include /etc/nginx/anyservice-credentials.conf;
-}
-
-server {
-    listen 80;
-    server_name _;
-    client_max_body_size 256k;
-
-    if ($anyservice_allowed = 0) { return 403; }
-
-    location / {
-        proxy_pass http://app:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header Connection "";
-        proxy_set_header Authorization $http_authorization;
-        proxy_set_header X-AnyService-Authorization "";
-        proxy_buffering off;
-        proxy_cache off;
-        proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
-    }
-}
-```
-
-AnyService 的源站凭证放在 `X-AnyService-Authorization`，应用自己的登录凭证仍放在 `Authorization: Bearer ...`。两者分别验证，不能让代理覆盖用户的 Bearer 登录凭证。源站凭证由 Nginx 检查，当前后端代码不会自行检查它。[官方凭证字段说明](https://docs.cloudbase.net/anyservice/usage)
-
-当前 `aiWatch` 返回约 12 秒一轮的 NDJSON 分段数据，普通生成先创建后台任务，再读取状态。关闭代理缓冲有利于进度即时显示。它不是让客户端一直等待模型同步生成的配置。
-
-### 6.5 生成 Nginx 源站凭证文件
-
-以下命令只从环境文件读取自动生成的十六进制密码，不输出密码。
+手动维护时使用服务器编辑器，避免把完整密钥输出到终端记录。
 
 ```bash
-(
-  set -eu
-  umask 077
-  origin_password=$(sed -n 's/^ORIGIN_PASSWORD=//p' /etc/xinli/prod.env)
-  test -n "$origin_password"
-  origin_basic=$(printf 'xinli_origin:%s' "$origin_password" | openssl base64 -A)
-  printf '"Basic %s" 1;\n' "$origin_basic" > /etc/xinli/anyservice-credentials.conf
-)
+sudo nano /etc/xinli/prod.env
+sudo chmod 600 /etc/xinli/prod.env
 ```
 
-在 AnyService 控制台填写相同的源站 Basic Auth 信息，用户名用 `xinli_origin`，密码用环境文件中的 `ORIGIN_PASSWORD`。如界面要求完整的 Header 值，应填对应的 `Basic <Base64>` 值，不额外重复编码。
+首次自动生成的四个随机值使用 64 位十六进制字符串。部署脚本会检查格式，不会把配置文件当 Shell 程序执行。
 
-Nginx 没有正确凭证时会返回 403，包括 `/healthz`。因此后文分别检查后端内部健康和云入口健康。
+修改已有数据库的环境变量不会自动改变数据库卷内的账号密码。更新版本不要随意重置数据库密码或 `SESSION_SECRET`。
 
-## 7. 初始化数据库并启动
-
-先在当前服务器 Bash 终端定义一个便于执行维护命令的函数。新开终端后重新定义即可。
+## 8. 首次部署在服务器执行了什么
 
 ```bash
-xinli_compose() {
-  docker compose --project-directory /opt/xinli \
-    --env-file /etc/xinli/prod.env \
-    -f /opt/xinli/deploy/compose.prod.yaml "$@"
-}
-xinli_compose config --quiet
-xinli_compose build --pull app
-xinli_compose up -d --wait postgres
+bash "/opt/xinli/releases/$version/deploy/deploy.sh" "$version"
 ```
 
-下面按全新数据库创建非超级用户的应用账号，并将业务数据库归它所有。不要在来源不明的已有数据库上直接执行初始化。
+脚本按以下顺序完成。
+
+1. 校验提交 ID、发布目录和生产变量，并取得部署锁。
+2. 生成不含密钥的候选版本配置。
+3. 生成 Nginx 源站凭证文件 `/etc/xinli/anyservice-credentials.conf`。
+4. 构建后端镜像，在构建时执行 `npm ci --omit=dev`。
+5. 启动独立 PostgreSQL，等待健康检查通过。
+6. 创建普通应用数据库账号 `xinli`，业务数据库归该账号所有。
+7. 执行迁移前备份。
+8. 运行 `node server/db/migrate.js`，应用 001、002 两个迁移。
+9. 启动后端并等待健康，重建项目 Nginx。
+10. 检查迁移记录、HTTP 健康、本地登录禁用、无登录请求返回 401。
+11. 检查 Nginx 配置，以及带凭证返回 200、无凭证返回 403。
+12. 验证通过后记录当前与上一版本，更新 `current` 链接。
+13. 安装并启用每日备份定时器，记录发布历史。
+
+首次代理启动时发现长 Basic 凭证超过默认 Nginx map 哈希桶容量，已在配置中加入 `map_hash_bucket_size 256` 并验证解决。该修复已经提交到仓库。
+
+三个容器分别限制内存为 384 MB、512 MB 和 64 MB。验证时实际用量约为数据库 62 MB、应用 26 MB、代理 5 MB，实际负载增加后仍需观察容量。
+
+## 9. 防火墙与对外接入
+
+本次已在系统 UFW 中增加本项目的规则。
 
 ```bash
-xinli_compose exec -T postgres sh -c \
-  'psql -U postgres -d postgres -v ON_ERROR_STOP=1 --set=app_password="$XINLI_DB_PASSWORD"' <<'SQL'
-SELECT format('CREATE ROLE xinli LOGIN PASSWORD %L', :'app_password')
-WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'xinli') \gexec
-ALTER DATABASE xinli OWNER TO xinli;
-SQL
-xinli_compose run --rm --no-deps app node server/db/migrate.js
-xinli_compose exec -T postgres psql -U postgres -d xinli \
-  -c 'SELECT version, filename FROM xl_schema_migrations ORDER BY version;'
-xinli_compose up -d --wait app nginx
-xinli_compose exec -T nginx nginx -t
-xinli_compose ps
+ufw allow 8081/tcp comment "Xinli AnyService origin"
 ```
 
-迁移记录应包含 `001_schema.sql` 和 `002_conversations.sql`。当前迁移程序使用事务并记录已执行版本，后续重复执行会检查现有记录。
+还需在腾讯云轻量服务器控制台确认独立的云防火墙规则，系统 UFW 放行不能替代云侧规则。[轻量服务器防火墙说明](https://cloud.tencent.com/document/product/1207/44577)
 
-如果计划迁移已有数据，先按第 11 节做备份与恢复演练，然后再对恢复后的库运行迁移。不要先写入一批正式用户数据，再覆盖整库。
+1. 进入轻量应用服务器控制台，选择 `175.178.62.55`。
+2. 打开“防火墙”，新增允许 TCP 8081 的规则。
+3. 验证阶段可先允许必要的测试来源；如使用 `0.0.0.0/0`，入口仍会检查源站凭证。
+4. 获得 AnyService 回源出口范围后，按实际支持情况收窄来源。
+5. 保持本项目数据库和应用端口不对外开放。
 
-内部连通性检查使用容器自带的 Node.js，无需将应用端口开放到公网。
+本次云侧规则未通过 API 或浏览器修改。外部 HTTP 探测超时且请求未出现在项目 Nginx 日志中，需要先确认这一层，再验证 AnyService。
+
+在外部电脑执行以下命令，无凭证时应得到 403。
+
+```powershell
+curl.exe --noproxy "*" --max-time 15 -i http://175.178.62.55:8081/healthz
+```
+
+不要把带完整 Basic 凭证的请求命令粘贴到聊天或公开问题记录。
+
+## 10. GitHub 自动部署如何配置
+
+已在仓库设置中创建 `production` Environment，限制仅 main 分支发布。配置了三个加密 Environment Secrets。
+
+| Secret | 内容 |
+| --- | --- |
+| `DEPLOY_HOST` | 目标服务器 IP |
+| `DEPLOY_SSH_KEY` | 本项目专用 CI SSH 私钥 |
+| `DEPLOY_KNOWN_HOSTS` | 事先核验的服务器 SSH 公钥记录 |
+
+专用私钥保存在本机用户目录 `C:\Users\刘少华\.ssh\xinli_prod_ci`，未提交 Git。服务器上的公钥记录带有 `restrict` 和固定命令限制，只允许 `deploy <提交ID>`，不允许用这把 CI 密钥直接打开普通 SSH Shell 或转发端口。
+
+固定命令安装在 `/usr/local/sbin/xinli-ci-gateway`。它检查上传包大小、路径、文件类型与提交目录，拒绝越界路径和符号链接；同一版本重传时会核对已有文件内容。
+
+重新配置同样的发布环境时按以下顺序操作。
+
+1. 在本机生成本项目专用 Ed25519 SSH 密钥，私钥存到用户 `.ssh` 目录。
+2. 管理员将 `deploy/ci-gateway.sh` 安装到服务器的固定路径。
+3. 将对应公钥追加到 root 的 `authorized_keys`，保留原有登录方式，并加上固定命令和 `restrict`。
+4. 在 GitHub 仓库的 Settings → Environments 创建 `production`。
+5. Deployment branches 仅允许 main。
+6. 添加上表三个 Environment Secrets，主机指纹从已核验的服务器记录获取。
+7. 推送工作流和部署文件到 main。
+8. 打开 Actions，查看测试、部署、外部探测三个阶段的结果。
+
+本次通过当前用户已有的 GitHub 管理凭证调用 API 完成配置，三个 Secret 在本地加密后上传。没有把 GitHub 登录凭证写进工作流。
+
+工作流对后端、共用 planner、依赖清单、部署文件和工作流本身的 main 推送自动触发，也支持 Actions 页面手动 `Run workflow`。单独更新本文档不会触发后端重新发布。
+
+## 11. 今后如何发布
+
+在本地修改后正常提交并推送即可。
+
+```powershell
+npm test
+git add 要提交的文件
+git commit -m "描述这次修改"
+git push origin main
+```
+
+工作流会重新在 Linux、Node.js 22 环境安装依赖并测试，通过后上传该提交的精确版本。不会上传本机的 `node_modules`、`.local`、服务器密码或微信密钥。
+
+去 [Actions 页面](https://github.com/shaohua-code/xinliyoushu/actions) 查看结果。公网探测失败时，即使应用已经在服务器发布，整次工作流也会显示失败，此时查看具体失败步骤和实际生效版本。
+
+单实例发布会有短暂中断，不是零停机部署。异常切换会尝试重启上一验证成功的应用版本，数据库不会自动恢复旧备份。
+
+## 12. 查看状态、日志与修改配置
+
+下面命令在服务器管理员 Bash 终端执行。
 
 ```bash
-xinli_compose exec -T app node -e 'fetch("http://127.0.0.1:3000/healthz").then(async r=>{console.log(r.status,await r.text());process.exit(r.ok?0:1)}).catch(()=>process.exit(1))'
-xinli_compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/auth/local",{method:"POST"}).then(r=>{console.log("local login",r.status);process.exit(r.status===404?0:1)}).catch(()=>process.exit(1))'
-xinli_compose logs --tail 100 app
+source /opt/xinli/current/deploy/runtime.sh
+compose "$STATE/current.env" ps
+compose "$STATE/current.env" logs --tail 100 app nginx
+cat /opt/xinli/state/current.env
+tail -10 /opt/xinli/state/history.log
+systemctl list-timers xinli-backup.timer --no-pager
+df -h /
 ```
 
-第一条应返回 HTTP 200 和 `{"ok":true}`，第二条必须返回 404。`/healthz` 当前只检查 HTTP 进程能否响应，不代表数据库或 AI 已验证可用。
+修改生产环境变量后重建应用容器，再重建 Nginx 以重新解析容器地址。
 
-## 8. 在 CloudBase 创建 AnyService 接入
+```bash
+sudo nano /etc/xinli/prod.env
+source /opt/xinli/current/deploy/runtime.sh
+compose "$STATE/current.env" config --quiet
+compose "$STATE/current.env" up -d --no-deps --force-recreate --wait app
+compose "$STATE/current.env" up -d --no-deps --force-recreate nginx
+verify_release "$STATE/current.env"
+```
 
-1. 打开有权限使用 AnyService 的云开发环境，确认环境 ID 与后续小程序初始化一致。
-2. 确认环境已经关联或授权给该小程序。
-3. 进入 AnyService，选择新建服务接入。如果入口因停止新增政策不可用，返回第 1 节确认方案。
-4. 服务名称可填“心里有数生产后端”，服务标识填 `xinli_prod`。
-5. 源站类型选择“腾讯云 Lighthouse 轻量主机”，选择同账号上海主机，监听端口填 `80`。
-6. 配置第 6 节生成的源站访问凭证并保存。
-7. 使用下面的 SDK 调用示例验证 `/healthz`。
+不要公开完整的 `docker compose config` 或 `docker inspect` 输出，其中可能包含凭证。这里使用的 `config --quiet` 只校验配置。
 
-选择其他地域的主机时，不能指望它出现在上海资源选择器里。公网源站方式是另外一种接入路径，网络、加密和计费需要按对应方式确认。[官方轻量接入步骤](https://docs.cloudbase.net/anyservice/quickstart-lh)
+## 13. 备份和恢复
 
-SDK 示例仅供后续接入时使用，本次没有写入 `miniprogram/app.js` 或其他代码。
+备份目录为 `/var/backups/xinli`，目录权限 700，备份文件权限 600。首次部署、后续发布和每天定时任务都会生成 PostgreSQL 自定义格式归档。
+
+立即手动备份。
+
+```bash
+bash /opt/xinli/current/deploy/backup.sh
+ls -lh /var/backups/xinli
+systemctl start xinli-backup.service
+systemctl show xinli-backup.service -p Result
+```
+
+查看定时任务与日志。
+
+```bash
+systemctl list-timers xinli-backup.timer --no-pager
+journalctl -u xinli-backup.service --since today --no-pager
+```
+
+定时器使用 03:15 UTC，对应北京时间 11:15，附加最多 5 分钟随机延迟，错过任务后会补执行。
+
+本次已经将备份恢复到独立的 `xinli_restore_verify_20261225` 临时数据库，确认两条迁移记录和零条计划，未覆盖生产库。未来演练使用新的临时库名。
+
+```bash
+source /opt/xinli/current/deploy/runtime.sh
+archive=/var/backups/xinli/替换为实际备份文件.dump
+compose "$STATE/current.env" exec -T postgres createdb -U postgres -O xinli xinli_restore_check
+compose "$STATE/current.env" exec -T postgres pg_restore -U postgres --no-owner --role=xinli --exit-on-error -d xinli_restore_check < "$archive"
+compose "$STATE/current.env" exec -T postgres psql -U postgres -d xinli_restore_check -c 'SELECT version, filename FROM xl_schema_migrations ORDER BY version; SELECT count(*) FROM xl_plans;'
+```
+
+恢复使用 `pg_restore`，格式说明见 [PostgreSQL 文档](https://www.postgresql.org/docs/16/app-pgdump.html)。
+
+当前自动备份只在服务器本机，尚未配置 COS 或其他异机自动副本，也没有自动删除旧备份。上线后应补充异机备份并安排保留周期，避免单机故障和磁盘持续增长。
+
+## 14. 应用回滚
+
+```bash
+bash /opt/xinli/current/deploy/rollback.sh
+```
+
+脚本会先备份当前数据库，再启动上一份验证成功的应用与代理配置，检查后更新当前版本记录。
+
+回滚只切换应用版本，不撤销数据库迁移或业务数据。如果将来有与旧代码不兼容的数据库结构变更，需单独设计迁移恢复方案。
+
+不要执行 `docker compose down -v` 或随意清理 `xinli_prod_postgres_data`，否则会删除项目数据库数据。
+
+## 15. AnyService 后续连接步骤
+
+本节尚未执行，需要用户提供实际环境 ID，并确认环境有 AnyService 权限。
+
+1. 在云开发控制台确认环境已关联此小程序。
+2. 新建 AnyService，服务标识建议 `xinli_prod`。
+3. 因服务器位于广州，选择“公网访问源站”。
+4. 现有 HTTP 接入信息为 `175.178.62.55:8081`。正式业务使用前完成 HTTPS 回源方案。
+5. 源站凭证用户名填 `xinli_origin`，密码从服务器 `ORIGIN_PASSWORD` 字段获取。
+6. 确认云防火墙和源站访问正常。
+7. 在小程序初始化对应 CloudBase 环境，通过 SDK 调用 `/healthz`。
+8. 接入用户登录、普通业务请求与 AI 状态轮询。
+9. 发布体验版，用真实微信验证，再提交审核上线。
+
+示例仅说明目标调用方式，尚未写入小程序。
 
 ```javascript
-wx.cloud.init({
-  env: '填写实际的生产环境ID',
-})
+wx.cloud.init({ env: '实际CloudBase环境ID' })
 
 const result = await wx.cloud.callContainer({
   path: '/healthz',
@@ -395,135 +369,44 @@ const result = await wx.cloud.callContainer({
 console.log(result.statusCode, result.data)
 ```
 
-预期返回 HTTP 200 和 `{"ok":true}`。环境 ID、服务标识、主机和端口要对应同一个接入。出现 403 时，先查 AnyService 源站凭证是否与 Nginx 配置一致。
+AnyService 源站凭证使用 `X-AnyService-Authorization`，业务登录使用 `Authorization: Bearer ...`，两者必须分别保留。[官方调用和 Header 说明](https://docs.cloudbase.net/anyservice/usage)
 
-## 9. 本项目后续需要适配什么
+## 16. 小程序还需要哪些改动
 
-| 当前文件或行为 | 后续接入工作 |
+| 位置 | 待完成的改造 |
 | --- | --- |
-| `miniprogram/app.js` 目前为 `App({})` | 初始化实际生产 CloudBase 环境 |
-| `miniprogram/lib/data.js` 的 `request()` 使用 `wx.request` | 接入 `wx.cloud.callContainer`，保留方法、路径、请求体、HTTP 错误处理和 Bearer Header |
-| `watchProgress()` 直接调用 `wx.request` 并监听分段事件 | 单独验证 SDK 的分段读取能力与当前 NDJSON 协议，未验证前使用项目已有的状态轮询路径 |
-| `api-config.js` 目前为本地地址并有 `local: true` | 关闭本地模式，并使用适配后的生产环境与服务标识配置 |
-| 登录 Token、本机快照等缓存按 `conf.baseUrl` 区分 | 为 AnyService 环境和服务设计稳定的缓存标识，隔离本地与生产，保留账号隔离 |
-| 后端 `/api/auth/login` 使用 `wx.login` 的 code 换身份 | 初次接入继续保留现有登录流程，后端 AppID 与小程序保持一致 |
+| `miniprogram/app.js` | 初始化真实 CloudBase 环境 |
+| `miniprogram/lib/data.js` 的 `request()` | SDK 转发、Header 与 HTTP 错误处理 |
+| `watchProgress()` | 实测 SDK 分段兼容性，必要时使用已有状态轮询 |
+| `api-config.js` | 关闭本地模式，配置生产环境与服务标识 |
+| Token 和快照缓存 | 按环境、服务与账号隔离 |
+| 微信登录 | 继续保留真实 `wx.login` code 和后端签发 Token |
 
-**不能只把 `baseUrl` 改成环境 ID、服务标识或服务器 HTTP IP，就认为完成了 AnyService 接入。** 当前 `configure.cjs` 的生产参数用于普通 HTTPS 域名请求，不会自动改造为 AnyService SDK。
+不能仅把 `baseUrl` 改成环境 ID 或服务标识就认为完成接入。当前后端没有改成直接信任微信身份 Header，也没有开放本地模拟登录。
 
-AnyService 可以传入微信身份 Header，但当前后端仍校验自己签发的 Bearer Token。现有代码不应直接改成信任来自公网的 `X-WX-OPENID`。若今后改用 Header 登录，需要另行验证可信回源和身份边界。
+## 17. 已验证范围与仍待完成项
 
-官方说明支持 SSE 和 WebSocket，但项目的进度接口实际使用 NDJSON。是否逐段透传、SDK 事件如何消费，需要实测，不能仅凭协议宣传就判断现有进度界面可以直接使用。[调用方式与 Header 说明](https://docs.cloudbase.net/anyservice/usage)
+已经实际完成服务器部署、空库初始化、80 项测试、GitHub SSH 自动发布、内部健康与鉴权检查、生产模型接口调用、每日备份和恢复演练。真实微信用户尚未登录此生产后端，邀请码、跨账号协作和小程序界面仍需在接入后验证。
 
-## 10. 正式发布前逐项验证
+当前需要完成公网访问检查、AnyService 配置、小程序请求层适配与真实微信验证。HTTP 回源加密和异机备份也需要补齐。本文不会将这些项目标成已上线。
 
-服务器准备完成后，先发布小程序体验版验证完整业务，再提交审核发布。当前文档提供的是操作顺序，以下项目还没有在真实生产环境执行。
+## 18. 排障顺序
 
-| 验证内容 | 通过标准 |
+| 现象 | 检查位置 |
 | --- | --- |
-| 生产登录模式 | `/api/auth/local` 返回 404，真实微信账号可以登录 |
-| 云入口 | SDK 调用 `/healthz` 成功，没有源站 403 或网关 502 |
-| 数据库读写 | 创建计划、添加待办、完成和恢复后重新进入仍保留 |
-| 两账号隔离 | 两部手机分别登录，不会互相看到未共享计划 |
-| 协作流程 | 邀请、申请、同意、认领、转办各完成一次 |
-| AI 能力 | 真正调用生产模型，生成、追问、确认创建均成功 |
-| 后台生成 | 退出页面后仍可返回查看结果，轮询或进度流正确 |
-| 重启恢复 | 先在测试数据上重启后端，已有计划不丢，处理中草稿可以恢复或重试 |
-| 公网暴露面 | 3000、5432、55432 不可从公网直连，源站缺少凭证返回 403 |
-| 费用与告警 | 腾讯云资源、模型额度、磁盘和服务不可用均有可收到的提醒 |
-| 备份 | 已有异机备份，并成功恢复到临时数据库核对 |
+| Actions 测试失败 | 查看 Install and test，不会继续部署 |
+| SSH 连接失败 | production Secrets、22 防火墙、固定主机指纹和 CI 公钥 |
+| 不允许的 SSH 命令 | CI 密钥只接受 deploy 加 40 位提交 ID |
+| 构建失败 | 镜像源、npm 网络、磁盘空间 |
+| 数据库鉴权失败 | 环境密码与已有卷是否一致 |
+| 代理不断重启 | 项目 Nginx 日志、map 哈希桶与源站凭证配置 |
+| 内部正常、外部超时 | 腾讯云 8081 防火墙、系统网络和回源方式 |
+| 无凭证返回 403 | 源站保护的预期行为 |
+| 带凭证仍返回 403 | AnyService 源站凭证是否一致 |
+| 业务返回 401 | 用户 Bearer Token 是否保留和有效 |
+| 微信登录失败 | AppID、AppSecret、真实 code 和服务器到微信的网络 |
+| AI 调用失败 | 模型接口、额度、模型 ID 和生产服务器出网 |
+| 健康正常但数据异常 | 健康接口只测 HTTP，还要检查数据库和身份 |
+| 空间持续减少 | 发布镜像与备份保留情况，只清理本项目确认无用的资源 |
 
-当前代码对同一用户的 AI 并发有约束，仍需结合实际调用量设置模型费用提醒和整体容量限制。AnyService 的环境 QPS 配额、模型配额与轻量主机容量需要分别观察。
-
-## 11. 数据备份与本地数据迁移
-
-### 11.1 备份生产数据库
-
-在定义过 `xinli_compose` 的服务器 Bash 终端执行。
-
-```bash
-(
-  set -eu
-  umask 077
-  backup_file="/var/backups/xinli/xinli-$(date +%Y%m%d-%H%M%S).dump"
-  xinli_compose exec -T postgres pg_dump -U postgres -d xinli -Fc > "$backup_file.partial"
-  test -s "$backup_file.partial"
-  mv -- "$backup_file.partial" "$backup_file"
-  printf '备份已写入 %s\n' "$backup_file"
-)
-```
-
-这里使用 PostgreSQL 自定义归档格式，恢复使用 `pg_restore`。[PostgreSQL 备份格式说明](https://www.postgresql.org/docs/16/app-pgdump.html)
-
-上线后将备份设为定时任务，至少每天一次，并复制到另一台机器或有权限控制的对象存储。任务应使用 Compose 的完整路径和环境参数，不能直接依赖交互终端中的函数。保留周期按数据重要性安排，先完成异机副本，再清理旧备份。单机 Docker 卷和同盘备份不能覆盖整机丢失的情况。
-
-### 11.2 演练恢复
-
-以下示例恢复到全新的 `xinli_restore_check`，不覆盖生产库。把备份文件路径换成实际文件。临时库已存在时换一个新库名。
-
-```bash
-xinli_compose exec -T postgres createdb -U postgres -O xinli xinli_restore_check
-xinli_compose exec -T postgres pg_restore -U postgres --no-owner --role=xinli \
-  --exit-on-error -d xinli_restore_check < /var/backups/xinli/替换为实际备份文件.dump
-xinli_compose exec -T postgres psql -U postgres -d xinli_restore_check \
-  -c 'SELECT count(*) FROM xl_plans; SELECT count(*) FROM xl_tasks;'
-```
-
-### 11.3 本机数据是否会自动上云
-
-不会。生产环境的空数据库与电脑本地 Docker 数据库互相独立。本地已确认创建的计划等数据需要先导出数据库，再在正式产生业务数据之前恢复和迁移。
-
-当前本机模拟器有独立的固定用户身份，真实微信身份由 AppID 与微信 OpenID 生成。把数据库搬到服务器不会自动把模拟器计划转给自己的微信账号。真实微信联调账号的数据迁移时也要核对 AppID 和用户身份是否一致。
-
-AI 对话和已提交状态有 PostgreSQL 持久化，未提交输入和部分手动编辑只在设备本地。仅备份数据库不会包含所有未提交的设备草稿。生产接入改造前应先确定这些草稿是否需要保留。
-
-## 12. 更新、回滚与排障
-
-### 更新一个版本
-
-1. 在本地先运行 `npm test`，给新包使用新的版本名。
-2. 将后端包上传并解压到新的 `/opt/xinli/releases/版本名`，保留旧版本目录。
-3. 备份数据库，记录当前 `APP_VERSION`，保留旧镜像。
-4. 在 `/etc/xinli/prod.env` 中只调整 `APP_VERSION` 和 `RELEASE_DIR`。
-5. 在服务器依次执行下面的命令，每一步成功后再继续。
-
-```bash
-xinli_compose config --quiet
-xinli_compose build --pull app
-xinli_compose run --rm --no-deps app node server/db/migrate.js
-xinli_compose up -d --no-deps --wait app
-xinli_compose exec -T nginx nginx -t
-xinli_compose restart nginx
-xinli_compose ps
-xinli_compose logs --tail 100 app nginx
-```
-
-这里的单实例更新会有短暂中断。重启 Nginx 是为了重新解析重建后的应用容器地址。更新完成后重新执行云入口与关键业务验证。
-
-### 回滚应用
-
-将环境文件中的 `APP_VERSION` 与 `RELEASE_DIR` 改回记录的旧版本，确认旧镜像存在，再执行以下命令。
-
-```bash
-xinli_compose up -d --no-deps --no-build --wait app
-xinli_compose restart nginx
-xinli_compose ps
-```
-
-回滚镜像不会回滚数据库结构或数据。数据库有破坏性变更时，需要单独设计迁移和恢复方案，不能将旧备份直接覆盖已经产生新业务数据的生产库。维护时不要运行 `docker compose down -v`，它会删除本文挂载的数据卷。
-
-### 常见现象
-
-| 现象 | 优先检查 |
-| --- | --- |
-| AnyService 没有新建入口 | 是否触发 2026 年 12 月 30 日的停止新增政策、环境是否有权限 |
-| 找不到轻量主机 | 是否同账号、上海地域 |
-| 403 | AnyService 源站凭证与 Nginx 是否一致 |
-| 502 或源站连接失败 | 80 防火墙、Nginx 状态、app 容器健康和监听地址 |
-| 微信登录失败 | AppID、AppSecret、真实 `wx.login` code，以及服务器能否连接 `api.weixin.qq.com` |
-| 数据库密码错误 | 卷是否已有旧账号密码，是否误改了环境文件 |
-| AI 一直失败 | 服务器是否可访问模型地址、模型 ID 与额度、是否误用了电脑本地代理 |
-| AI 没有即时进度但最终有结果 | AnyService SDK 分段能力、NDJSON 消费、代理缓冲和轮询降级 |
-| 重启后计划消失 | 是否接入了错误数据库、错误卷、错误微信 AppID 或本地模式 |
-| `/healthz` 正常但业务失败 | 继续检查数据库、登录和 AI，健康接口当前不会覆盖这些依赖 |
-
-本次文档编写已核对当前仓库的启动入口、迁移、登录、AI 持久化和小程序请求实现。尚未登录腾讯云控制台、创建资源、运行服务器命令或验证真实 AnyService 链路。
+完整操作结果以服务器状态、Actions 运行记录和本文更新为准。真实密码、访问令牌和私钥始终不写入文档。
