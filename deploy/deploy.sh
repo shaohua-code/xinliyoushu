@@ -13,6 +13,12 @@ install -d -m 0700 "$STATE" "$BACKUPS"
 exec 9> "$STATE/deploy.lock"
 flock -w 1200 9 || fail 'Another deployment is still running.'
 
+if [[ -f $STATE/current.env ]] && grep -Fxq "APP_VERSION=$version" "$STATE/current.env"; then
+  verify_release "$STATE/current.env"
+  echo "Release $version is already deployed and verified."
+  exit 0
+fi
+
 for name in POSTGRES_PASSWORD XINLI_DB_PASSWORD SESSION_SECRET ORIGIN_PASSWORD WECHAT_APPID WECHAT_APP_SECRET AI_BASE_URL AI_MODEL AI_API_KEY; do
   value=$(env_value "$name")
   [[ -n $value && $value != *REPLACE_WITH* ]] || fail "Missing production value for $name."
@@ -60,6 +66,10 @@ trap - ERR
 if [[ -f $STATE/current.env ]]; then cp -- "$STATE/current.env" "$STATE/previous.env"; fi
 mv -- "$candidate" "$STATE/current.env"
 ln -sfn "$target" "$ROOT/current"
+install -m 0644 "$target/deploy/xinli-backup.service" /etc/systemd/system/xinli-backup.service
+install -m 0644 "$target/deploy/xinli-backup.timer" /etc/systemd/system/xinli-backup.timer
+systemctl daemon-reload
+systemctl enable --now xinli-backup.timer
 printf '%s %s deployment_verified\n' "$(date -u +%FT%TZ)" "$version" >> "$STATE/history.log"
 echo "Release $version is healthy on port 8081."
 compose "$STATE/current.env" ps
