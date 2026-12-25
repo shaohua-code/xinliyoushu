@@ -11,7 +11,12 @@ ORIGIN_URL=http://127.0.0.1:8081
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 require_root() { [[ ${EUID} -eq 0 ]] || fail 'Use root or sudo -n for deployment.'; }
-env_value() { sed -n "s/^${1}=//p" "$SECRET_ENV" | tr -d '\r'; }
+env_value() {
+  local value
+  value=$(sed -n "s/^${1}=//p" "$SECRET_ENV" | tr -d '\r')
+  if [[ $value == \"*\" || $value == \'*\' ]]; then value=${value:1:${#value}-2}; fi
+  printf '%s' "$value"
+}
 
 release_dir() {
   local target
