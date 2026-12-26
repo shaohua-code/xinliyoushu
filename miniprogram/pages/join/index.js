@@ -1,4 +1,5 @@
 const d = require('../../lib/data')
+const notify = require('../../lib/notify')
 Page({
   ...d.dialog,
   data: { ...d.defaultColors },
@@ -71,9 +72,11 @@ Page({
   },
   async apply() {
     if (this.data.submitting) return
+    const subscription = notify.request()
     this.setData({ submitting: true })
     try {
       await d.call('apply', this.info)
+      void notify.grant(subscription)
       await this.reload()
     } catch (e) {
       d.toast(e.message)

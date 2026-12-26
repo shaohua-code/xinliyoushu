@@ -29,7 +29,7 @@ async function streamProgress(res, conversation, userId, input) {
   res.end()
 }
 
-function createDataRouter({ store, session, generatePlan, conversation, transcribe }) {
+function createDataRouter({ store, session, generatePlan, conversation, transcribe, notify }) {
   const router = express.Router()
   const jobs = createGenerationJobs(generatePlan)
 
@@ -56,6 +56,9 @@ function createDataRouter({ store, session, generatePlan, conversation, transcri
       } else if (['aiStart', 'aiReply', 'aiRetry', 'aiRevise', 'aiStatus'].includes(input.action)) {
         const method = { aiStart: 'start', aiReply: 'reply', aiRetry: 'retry', aiRevise: 'revise', aiStatus: 'get' }
         data = publicTurn(await conversation[method[input.action]](userId, input))
+      } else if (input.action === 'grantNotify') {
+        // 前端订阅授权成功后上报，为到期提醒增加一条可发送额度
+        data = await notify.grant(userId)
       } else {
         data = await execute(store, userId, input)
         if (input.action === 'snapshot' && conversation.list) data.conversations = await conversation.list(userId)

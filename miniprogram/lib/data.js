@@ -1,5 +1,6 @@
 const conf = require('../api-config')
 const backend = require('./backend')
+const notify = require('./notify')
 // Keep theme indexes stable for saved preferences.
 const palettes = [
   { name: '珊瑚红', accent: '#AC4845', soft: '#FFF5F3', mark: '#F19083', button: '#FFE0DA', active: '#FFD0C8', pressed: '#873A36' },

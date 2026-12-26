@@ -7,9 +7,18 @@ function isLanAddress(address) {
 }
 
 function writeApiConfig(config) {
+  const file = path.join(__dirname, 'miniprogram/api-config.js')
+  let notifyTemplateId = ''
+  try {
+    notifyTemplateId = require(file).notifyTemplateId || ''
+  } catch {}
+  const output = {
+    ...config,
+    ...(notifyTemplateId ? { notifyTemplateId } : {}),
+  }
   fs.writeFileSync(
-    path.join(__dirname, 'miniprogram/api-config.js'),
-    'module.exports = ' + JSON.stringify(config, null, 2) + '\n',
+    file,
+    'module.exports = ' + JSON.stringify(output, null, 2) + '\n',
   )
 }
 

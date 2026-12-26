@@ -118,11 +118,15 @@ function device(main, cache = new Map(), { platform = 'ios', local = false, clou
   const backend = {}
   vm.runInNewContext(read('miniprogram/lib/backend.js'), { ...common, module: backend })
   modules['./backend'] = backend.exports
+  // 到期提醒订阅封装同样通过沙箱 require 加载，需在 data.js 之前注册进模块表
+  const notifyModule = {}
+  vm.runInNewContext(read('miniprogram/lib/notify.js'), { ...common, module: notifyModule })
+  modules['./notify'] = modules['../../lib/notify'] = notifyModule.exports
   const exports = {}
   vm.runInNewContext(read('miniprogram/lib/data.js'), { ...common, module: exports })
   const d = (modules['../../lib/data'] = exports.exports)
   const quick = {}
-  vm.runInNewContext(read('miniprogram/lib/quick.js'), { ...common, module: quick, require: () => d })
+  vm.runInNewContext(read('miniprogram/lib/quick.js'), { ...common, module: quick, require: (name) => name === './notify' ? modules['./notify'] : d })
   modules['../../lib/quick'] = quick.exports
   // 左滑手势 mixin 与页面同样通过沙箱 require 加载，需注册进模块表
   const rowSwipe = {}

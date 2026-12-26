@@ -1,5 +1,6 @@
 const d = require('../../lib/data')
 const { dateMentions } = require('../../lib/planner')
+const notify = require('../../lib/notify')
 const voice = require('../../lib/voice')
 const maxPromptLength = 600
 const dateStamp = (day) => /^\d{4}-\d\d-\d\d$/.test(day) ? new Date(day + 'T00:00:00').getTime() : NaN
@@ -572,10 +573,12 @@ Page({
     if (this.saving) return
     const j = d.getJob(this.id)
     if (j?.status !== '确认草稿' || !j.title.trim() || !this.data.count) return d.toast('请填写计划名并选择待办')
+    const subscription = notify.request()
     this.saving = true
     this.setData({ publishing: true })
     try {
       const plan = await d.publish(j)
+      void notify.grant(subscription)
       wx.redirectTo({ url: '/pages/plan/index?id=' + plan.id })
     } catch (err) {
       d.toast(err.message)

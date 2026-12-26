@@ -5,6 +5,15 @@ const path = require('node:path')
 const { Pool } = require('pg')
 const { insertAggregate, transaction } = require('./store')
 
+// 003 依赖 001 建立的 xl_users 表：存量库直接应用，全新库在 001 之后补跑
+async function applyNotify(client) {
+  const notify = await client.query('SELECT 1 FROM xl_schema_migrations WHERE version = 3')
+  if (notify.rowCount) return
+  const file = '003_notify.sql'
+  await client.query(fs.readFileSync(path.join(__dirname, 'migrations', file), 'utf8'))
+  await client.query('INSERT INTO xl_schema_migrations (version, filename) VALUES (3, $1)', [file])
+}
+
 async function migrate(pool) {
   const migrated = await transaction(pool, async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext('xinli-migrations'))")
@@ -22,7 +31,10 @@ async function migrate(pool) {
       await client.query(fs.readFileSync(path.join(__dirname, 'migrations', file), 'utf8'))
       await client.query('INSERT INTO xl_schema_migrations (version, filename) VALUES (2, $1)', [file])
     }
-    if (completed.rowCount) return 0
+    if (completed.rowCount) {
+      await applyNotify(client)
+      return 0
+    }
 
     const oldTable = await client.query(
       `SELECT EXISTS (
@@ -46,6 +58,7 @@ async function migrate(pool) {
       'INSERT INTO xl_schema_migrations (version, filename) VALUES (1, $1)',
       ['001_schema.sql'],
     )
+    await applyNotify(client)
     return legacyRows.length
   })
   if (migrated) console.log('Migrated and retained', migrated, 'legacy plans in xl_plans_legacy.')

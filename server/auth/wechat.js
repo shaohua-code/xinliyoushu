@@ -15,7 +15,8 @@ function createWechatLogin({ appId, appSecret }) {
     const response = await fetch(url)
     const result = await response.json()
     if (!response.ok || result.errcode || !result.openid) throw new Error('微信登录失败，请重试')
-    return digest(appId + ':' + result.openid).slice(0, 32)
+    // openid 一并返回给登录路由保存，发送订阅消息（到期提醒）时必须使用
+    return { userId: digest(appId + ':' + result.openid).slice(0, 32), openid: result.openid }
   }
 }
 

@@ -1,4 +1,5 @@
 const d = require('../../lib/data')
+const notify = require('../../lib/notify')
 
 Page({
   ...d.dialog,
@@ -166,7 +167,7 @@ Page({
   },
 
   async write(action, extra, success, leave) {
-    if (this.data.busy || this.refreshing || this.data.error || this.disposed) return
+    if (this.data.busy || this.refreshing || this.data.error || this.disposed) return false
     const planId = this.p ? this.p.id : ''
     const payload = Object.assign({ planId }, extra || {})
     if (this.id) {
@@ -176,22 +177,23 @@ Page({
     this.setData({ busy: true })
     try {
       await d.mutate(action, payload)
-      if (this.disposed) return
+      if (this.disposed) return true
       if (leave) {
         this.back()
-        return
+        return true
       }
       this.draw()
       if (success) d.toast(success)
     } catch (err) {
-      if (this.disposed) return
+      if (this.disposed) return false
       d.toast(err.message || '暂时没有保存成功，请重试')
       this.setData({ busy: false })
       // Refetch before allowing a retry, including when someone else just claimed the task.
       if (this.id) await this.reload()
-      return
+      return false
     }
     if (!this.disposed) this.setData({ busy: false })
+    return true
   },
 
   step(e) {
@@ -320,7 +322,10 @@ Page({
       task.owner = f.owner
     if (!this.id) {
       task.open = !this.data.personal && !!f.open
-      return this.write('addTask', { task }, '', true)
+      const subscription = notify.request()
+      return this.write('addTask', { task }, '', true).then((ok) => {
+        if (ok) void notify.grant(subscription)
+      })
     }
     if (!d.editable(this.p, this.t)) return
     if (this.data.changed) {
@@ -332,7 +337,10 @@ Page({
         () => this.cancel(),
       )
     }
-    return this.write('editTask', { task }, '', true)
+    const subscription = notify.request()
+    return this.write('editTask', { task }, '', true).then((ok) => {
+      if (ok) void notify.grant(subscription)
+    })
   },
 
   claim() {

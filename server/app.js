@@ -10,6 +10,7 @@ const { createDataRouter } = require('./routes/data')
 const { createPlanGenerator } = require('./ai/plan-generator')
 const { createConversationService } = require('./ai/conversation')
 const { createSpeechService } = require('./ai/speech')
+const { createNotifyService } = require('./services/notify')
 
 function createApp({
   store,
@@ -20,10 +21,13 @@ function createApp({
   generatePlan = createPlanGenerator(),
   conversation = createConversationService(),
   transcribe = createSpeechService(),
+  notify,
 }) {
   const app = express()
   const session = createSession(sessionSecret || crypto.randomBytes(32).toString('hex'))
   const localUserId = local ? digest('xinli-local-user').slice(0, 32) : ''
+  // 到期提醒服务：appSecret 与模板 ID 未配置时内部自动降级为空实现
+  const notifier = notify || createNotifyService({ appId, appSecret, templateId: process.env.WECHAT_NOTIFY_TEMPLATE_ID || '' })
 
   app.disable('x-powered-by')
   if (local) {
@@ -37,8 +41,9 @@ function createApp({
     loginWechatCode: createWechatLogin({ appId, appSecret }),
     session,
     localUserId,
+    saveOpenid: store.saveOpenid,
   }))
-  app.use('/api/data', createDataRouter({ store, session, generatePlan, conversation, transcribe }))
+  app.use('/api/data', createDataRouter({ store, session, generatePlan, conversation, transcribe, notify: notifier }))
   app.get('/healthz', (_req, res) => res.json({ ok: true }))
   return app
 }

@@ -101,6 +101,16 @@ function createStore(pool) {
       )
     },
 
+    // 登录时保存 openid，供订阅消息（到期提醒）发送使用；用户资料行可能尚未建立
+    async saveOpenid(id, openid) {
+      const updated = await pool.query('UPDATE xl_users SET openid = $2 WHERE id = $1', [id, openid])
+      if (updated.rowCount) return
+      await pool.query(
+        `INSERT INTO xl_users (id, name, avatar, updated_at, openid) VALUES ($1, '', '', $2, $3)`,
+        [id, Date.now(), openid],
+      )
+    },
+
     async plan(id) {
       const result = await pool.query(selectPlans + ' WHERE plan.id = $1', [id])
       return readPlan(result.rows[0])

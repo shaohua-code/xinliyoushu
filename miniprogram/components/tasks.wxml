@@ -23,8 +23,8 @@
           <view class="task-action" data-id="{{item.id}}" catchtap="editRow" aria-role="button" aria-label="编辑待办"><t-icon name="edit" size="20px"/></view>
           <view class="task-action is-danger" data-id="{{item.id}}" catchtap="removeRow" aria-role="button" aria-label="删除待办"><t-icon name="delete" size="20px"/></view>
         </view>
-        <!-- 静止时不输出 transform，避免真机圆角裁剪合成层留下轮廓残影；data-done 供手势拦截已完成行 -->
-        <view class="task-row task-swipe-main" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" data-done="{{item.done}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
+        <!-- 静止或已完成时不输出 transform：完成瞬间自动收回，避免残留滑开位置 -->
+        <view class="task-row task-swipe-main" style="{{rowSwipeId===item.id && !item.done ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" data-done="{{item.done}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
           <view class="task-check" aria-label="{{item.title}}">
             <t-checkbox checked="{{item.done}}" disabled="{{!item.can || writing}}" borderless data-id="{{item.id}}" bind:change="check"/>
           </view>

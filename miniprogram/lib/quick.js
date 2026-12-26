@@ -1,4 +1,5 @@
 const d = require('./data')
+const notify = require('./notify')
 
 // The host page provides the same write/refresh path as its existing checklist.
 module.exports = {
@@ -56,8 +57,10 @@ module.exports = {
     }
     if (task.steps.length > 50 || task.steps.some((v) => v.length > 280))
       return d.toast('最多 50 步，每步不超过 280 字')
+    const subscription = notify.request()
     const result = await this.write('addTask', { planId: q.planId, task })
     if (!result) return
+    void notify.grant(subscription)
     this.setData({ quick: null })
     if (!this.data.p && q.day !== this.data.date) this.date({ detail: { value: q.day } })
     d.toast('已添加待办')
