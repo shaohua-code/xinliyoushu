@@ -3,7 +3,7 @@
 .sk {
   height: 12px;
   border-radius: 6px;
-  background: #E8EDF2;
+  background: var(--skeleton-main, #E8EDF2);
   animation: sk-breathe 1.8s ease-in-out infinite;
 }
 @keyframes sk-breathe {
@@ -17,16 +17,16 @@
 .sk-main { width: 60%; height: 14px; }
 .sk-small { width: 48px; height: 10px; }
 .sk-date { width: 104px; }
-.sk-sub { width: 40%; height: 10px; margin-top: 10px; background: #EEF2F6; }
+.sk-sub { width: 40%; height: 10px; margin-top: 10px; background: var(--skeleton-sub, #EEF2F6); }
 .sk-center { margin-left: auto; margin-right: auto; }
 .sk-check, .sk-avatar { width: 22px; height: 22px; border-radius: 50%; flex: none; }
 .sk-avatar { width: 44px; height: 44px; }
-.sk-day { height: 60px; width: 32px; margin: auto; border-radius: 14px; }
+.sk-day { height: 32px; width: 32px; margin: 6px auto; border-radius: 50%; }
 .sk-banner { height: 68px; border-radius: var(--radius); }
 .sk-line { min-height: 68px; }
 .sk-line + .sk-line, .sk-line + .sk-tools, .sk-field + .sk-field { border-top: 1rpx solid var(--line); }
 .sk-tools { min-height: 52px; }
-.sk-filter { height: 44px; padding: 0 12px; }
+.sk-filter { height: 44px; padding: 0 var(--space-3); }
 .sk-track { height: 6px; margin: 18px 0 6px; }
 .sk-plan-head { min-height: 60px; }
 .sk-button { height: 48px; border-radius: 12px; }
@@ -34,12 +34,12 @@
 .sk-field { min-height: 48px; }
 .sk-field-title { min-height: 22px; }
 .skeleton .context { min-height: 20px; }
-.sk-bubble { margin-bottom: 16px; }
-.sk-field-input { height: 44px; margin: 16px 0 8px; }
-.sk-area, .sk-compose, .sk-privacy { border-radius: 10px; background: #F1F4F7; }
+.sk-bubble { margin-bottom: var(--space-4); }
+.sk-field-input { height: 44px; margin: var(--space-4) 0 var(--space-2); }
+.sk-area, .sk-compose, .sk-privacy { border-radius: 10px; background: var(--skeleton-area, #F1F4F7); }
 .sk-area { height: 94px; margin-top: 14px; }
 .sk-note { height: 72px; }
-.sk-privacy { height: 64px; margin-top: 20px; }
+.sk-privacy { height: 64px; margin-top: var(--space-5); }
 .sk-compose { height: 112px; }
 .sk-nav {
   position: fixed;

@@ -49,7 +49,7 @@ function service(conversation = createConversationService({})) {
     }
   }
 }
-function device(main, cache = new Map(), { platform = 'ios', local = false, cloud = false } = {}) {
+function device(main, cache = new Map(), { platform = 'ios', local = false, cloud = false, voiceApis } = {}) {
   const calls = [],
     toasts = [],
     nav = [],
@@ -113,6 +113,7 @@ function device(main, cache = new Map(), { platform = 'ios', local = false, clou
   }
   modules['../../lib/planner'] = modules['./planner']
   wx.requirePrivacyAuthorize = () => nav.push('privacy prompt')
+  Object.assign(wx, voiceApis)
   const common = { wx, require: (name) => modules[name], setInterval: () => 1, clearInterval() {}, setTimeout: setImmediate }
   const backend = {}
   vm.runInNewContext(read('miniprogram/lib/backend.js'), { ...common, module: backend })
@@ -123,6 +124,13 @@ function device(main, cache = new Map(), { platform = 'ios', local = false, clou
   const quick = {}
   vm.runInNewContext(read('miniprogram/lib/quick.js'), { ...common, module: quick, require: () => d })
   modules['../../lib/quick'] = quick.exports
+  // 左滑手势 mixin 与页面同样通过沙箱 require 加载，需注册进模块表
+  const rowSwipe = {}
+  vm.runInNewContext(read('miniprogram/lib/rowswipe.js'), { ...common, module: rowSwipe, require: () => d })
+  modules['../../lib/rowswipe'] = rowSwipe.exports
+  const voice = {}
+  vm.runInNewContext(read('miniprogram/lib/voice.js'), { wx, module: voice })
+  modules['../../lib/voice'] = voice.exports
   function page(name) {
     let p
     const base = 'miniprogram/pages/' + name + '/index'
@@ -245,6 +253,10 @@ test('双设备模拟，TDesign 分享卡 → 好友补资料 → 申请 → 消
   task.show()
   await task.transfer(touch({ id: a.d.me() }))
   assert(task.data.row.waiting)
+  await home.refresh()
+  home.check(touch({ id: task.data.row.id }))
+  assert.match(home.data.question.content, /取消.*转办/)
+  home.dismissQuestion()
   await respond('transfer')
   await task.onShow()
   assert.equal(task.data.row.who, '小圆')
@@ -266,6 +278,73 @@ test('双设备模拟，TDesign 分享卡 → 好友补资料 → 申请 → 消
   assert.equal(task.data.row.time, '16:47')
   assert.equal(task.data.row.checked, 1)
 })
+test('语音填入已有文字后面，取消和离开页面都不会提交录音或生成计划', async () => {
+  const account = service()('voice-input')
+  const handlers = {}
+  const removed = []
+  let resolveTranscript
+  const a = device(input => {
+    if (input.action === 'voiceStatus') return { ok: true, data: { available: true } }
+    if (input.action === 'transcribeSpeech')
+      return new Promise(resolve => { resolveTranscript = resolve })
+    return account(input)
+  }, new Map(), {
+    voiceApis: {
+      requirePrivacyAuthorize: ({ success }) => success(),
+      authorize: ({ scope, success }) => { assert.equal(scope, 'scope.record'); success() },
+      getRecorderManager: () => ({
+        onStart: callback => { handlers.start = callback },
+        onStop: callback => { handlers.stop = callback },
+        onError() {},
+        start: () => handlers.start(),
+        stop: () => handlers.stop({ duration: 1000, tempFilePath: 'wxfile://voice.mp3' }),
+      }),
+      getFileSystemManager: () => ({
+        readFile: ({ encoding, success }) => { assert.equal(encoding, 'base64'); success({ data: 'YQ==' }) },
+        unlink: ({ filePath }) => removed.push(filePath),
+      }),
+    },
+  })
+  const page = a.page('ai')
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  page.onLoad({})
+  await page.onShow()
+  await settle()
+  assert.equal(page.data.voiceAvailable, true)
+  page.input(touch({ key: 'text' }, { value: '周六出游' }))
+
+  const cancelled = page.toggleVoice()
+  await settle()
+  assert.equal(page.data.voiceState, 'recording')
+  page.cancelVoice()
+  await cancelled
+  assert.equal(a.calls.filter(call => call.action === 'transcribeSpeech').length, 0)
+  assert.equal(removed.length, 1)
+
+  async function submitRecording() {
+    const recording = page.toggleVoice()
+    await settle()
+    await page.toggleVoice()
+    await settle()
+    assert.equal(page.data.voiceState, 'transcribing')
+    return { recording }
+  }
+  const saved = await submitRecording()
+  resolveTranscript({ ok: true, data: { text: '预算1000元。' } })
+  await saved.recording
+  assert.equal(page.data.text, '周六出游\n预算1000元。')
+  assert.equal(page.data.voiceState, '')
+  assert.match(a.d.db.inputs[a.d.me()], /预算1000元/)
+
+  const hidden = await submitRecording()
+  page.onHide()
+  resolveTranscript({ ok: true, data: { text: '页面已离开' } })
+  await hidden.recording
+  assert.equal(page.data.text, '周六出游\n预算1000元。')
+  assert.equal(removed.length, 3)
+  assert.equal(a.calls.filter(call => call.action === 'aiStart').length, 0)
+})
+
 test('AI 页面冷启动只恢复当前账号草稿，确认后创建计划', async () => {
   const connect = service(),
     cache = new Map(),
@@ -738,6 +817,72 @@ test('周视图跨年、日期点选与新建入口使用同一天', async () =>
   assert.equal(home.data.expanded, false)
 })
 
+test('首页横滑跨年切周，纵向滚动和短滑不切周，点箭头或回今天可复位', async () => {
+  const a = device(service()('week'))
+  const home = a.page('home')
+  home.onLoad({})
+  await home.onShow()
+  home.chooseDay(touch({ day: '2026-12-28' }))
+  const swipe = (pageX, pageY) => {
+    home.weekStart({ touches: [{ pageX: 100, pageY: 100 }] })
+    home.weekEnd({ touches: [], changedTouches: [{ pageX, pageY }], timeStamp: 100 })
+  }
+  swipe(82, 100)
+  swipe(31, 182)
+  assert.equal(home.data.date, '2026-12-28')
+  swipe(30, 99)
+  home.chooseDay({ ...touch({ day: '2026-12-29' }), timeStamp: 105 })
+  assert.equal(home.data.date, '2027-01-04')
+  home.newTask()
+  assert.equal(home.data.quick.day, '2027-01-04')
+  home.closeQuick()
+  swipe(166, 99)
+  assert.equal(home.data.date, '2026-12-28')
+  home.shiftWeek(touch({ d: '7' }))
+  assert.equal(home.data.date, '2027-01-04')
+  home.backToday()
+  assert.equal(home.data.date, a.d.day())
+  home.setData({ today: a.d.day(-1), date: a.d.day(-1) })
+  await home.onShow()
+  assert.equal(home.data.date, a.d.day())
+  home.chooseDay(touch({ day: a.d.day(3) }))
+  await home.onShow()
+  assert.equal(home.data.date, a.d.day(3))
+})
+
+test('首页撤销只恢复最后完成的待办，重复点击、更新及切日后不会误改状态', async () => {
+  const a = device(service()('undo'))
+  const day = a.d.day()
+  const { planId } = await a.d.mutate('create', {
+    plan: { title: '出行', kind: 'trip', day, tasks: ['收拾背包', '检查车票'].map(title => ({ day, title, time: '', steps: [] })) },
+  })
+  const home = a.page('home')
+  home.onLoad({})
+  await home.onShow()
+  const [first, second] = home.data.rows.map(row => touch({ id: row.id }))
+  await home.check(first)
+  await home.check(second)
+  assert.equal(home.data.undo.taskId, second.currentTarget.dataset.id)
+  await Promise.all([home.undoDone(), home.undoDone()])
+  assert.equal(home.data.leftCount, 1)
+  assert.equal(home.data.rows[0].id, second.currentTarget.dataset.id)
+  assert.equal(home.data.undo, null)
+  await home.check(second)
+  await a.d.mutate('toggle', { planId, taskId: first.currentTarget.dataset.id })
+  await home.refresh()
+  await home.undoDone()
+  assert.equal(home.data.leftCount, 1)
+  assert.equal(home.data.rows[0].id, first.currentTarget.dataset.id)
+  await home.check(first)
+  home.chooseDay(touch({ day: a.d.day(1) }))
+  assert.equal(home.data.undo, null)
+  home.backToday()
+  const saving = home.check(second)
+  home.onHide()
+  await saving
+  assert.equal(home.data.undo, null)
+})
+
 test('未完成日期圆点、完成分组和恢复待办同步更新', async () => {
   const a = device(service()('tasks'))
   const day = a.d.day()
@@ -782,41 +927,76 @@ test('旧主题序号 0 可恢复，六套主题色与白底、浅底及页面�
   for (let i = 0; i < b.d.themes.length; i++) {
     b.d.db.theme = i
     const { accent, soft, pressed, button, active } = b.d.palette()
+    // 按下态底色比常态更深；主按钮为白字实底，白字对常态与按下底色都需达标
     assert(luminance(pressed) < luminance(accent))
-    for (const bg of [button, active])
-      assert((luminance(bg) + 0.05) / (luminance(pressed) + 0.05) >= 4.5, pressed + ' / ' + bg)
-    for (const bg of [soft, '#FFFFFF', '#F7F8FA'])
+    for (const bg of [accent, pressed])
+      assert((luminance('#FFFFFF') + 0.05) / (luminance(bg) + 0.05) >= 4.5, '#FFFFFF / ' + bg)
+    for (const bg of [soft, '#FFFFFF', '#F7F8FA', '#F1F2F6'])
       assert((luminance(bg) + 0.05) / (luminance(accent) + 0.05) >= 4.5, accent + ' / ' + bg)
   }
 })
 
 
-test('常规文字为 10–14px，只有四处核心标题可以用 16px', () => {
+test('常规文字为 11–15px，分区标题 18px，核心标题 26px 仅三处，56px 仅首页大日期', () => {
   const routes = JSON.parse(read('miniprogram/app.json')).pages
+  const appStyles = read('miniprogram/app.wxss')
   const titles = {
-    'pages/home/index': "{{date===today?'今日待办':'当日待办'}}",
     'pages/plan/index': '{{p.title}}',
     'pages/task/index': '{{row.title}}',
     'pages/join/index': '{{preview.title}}',
   }
-  for (const path of ['app', 'components/when/index', ...routes]) {
-    let sheet = read('miniprogram/' + path + '.wxss')
-    if (path === 'app') {
-      const rule = /^\.focus-title \{ font-size: 16px; line-height: 24px; font-weight: 600; \}$/m
-      assert.match(sheet, rule)
-      sheet = sheet.replace(rule, '')
-    }
-    for (const [, size] of sheet.matchAll(/(?:font-size:\s*|--(?:body|small):\s*|\b[456]00\s+)([\d.]+)px/g)) {
-      assert(Number(size) >= 10 && Number(size) <= 14, path + ' ' + size)
-    }
-  }
+  assert.deepEqual(Object.fromEntries(Array.from(appStyles.matchAll(/--text-(caption|small|body|section|display|date): (\d+)px;/g), ([, role, size]) => [role, Number(size)])), {
+    caption: 11, small: 13, body: 15, section: 18, display: 26, date: 56,
+  })
+  assert.match(appStyles, /\.focus-title \{ font-size: var\(--text-display\); line-height: var\(--leading-display\)/)
+  assert.match(appStyles, /--td-button-primary-color: var\(--paper\);\s*--td-button-primary-text-color: var\(--c\);/)
+  assert.match(read('miniprogram/pages/home/index.wxss'), /\.date-big \{ font-size: var\(--text-date\)/)
   for (const path of [...routes, 'components/tasks', 'components/when/index']) {
     const markup = read('miniprogram/' + path + '.wxml')
     assert.equal((markup.match(/focus-title/g) || []).length, titles[path] ? 1 : 0, path)
-    if (titles[path]) assert(markup.includes('class="focus-title' + (path === 'pages/task/index' ? ' mt' : '') + '">' + titles[path]))
+    if (titles[path]) assert(markup.includes('<xl-expand-text text="' + titles[path] + '"/>'))
   }
   assert.match(read('miniprogram/components/tasks.wxml'), /task-name ellipsis/)
-  assert.match(read('miniprogram/components/when/index.wxss'), /--td-picker-item-font-size: 14px/)
+  assert.match(read('miniprogram/components/when/index.wxss'), /--td-picker-item-font-size: var\(--text-body\)/)
+})
+
+test('详情文本仅在超出两行时提供展开，换宽或换内容后重新测量', () => {
+  let component
+  vm.runInNewContext(read('miniprogram/components/expand-text/index.js'), {
+    Component: (definition) => { component = definition },
+  })
+  let height = 44
+  const state = {
+    ...component.methods,
+    data: { ...component.data, text: '待办详情' },
+    setData(values, done) { Object.assign(this.data, values); done?.() },
+    createSelectorQuery() {
+      const selectors = []
+      return {
+        select(id) { selectors.push(id); return this },
+        boundingClientRect() { return this },
+        exec(done) {
+          assert.deepEqual(selectors, ['#measure-full', '#measure-clamped'])
+          done([{ width: 240, height }, { width: 240, height: 44 }])
+        },
+      }
+    },
+  }
+  component.lifetimes.ready.call(state)
+  assert.equal(state.data.hasOverflow, false)
+  height = 88
+  component.pageLifetimes.resize.call(state)
+  assert.equal(state.data.hasOverflow, true)
+  state.toggle()
+  assert.equal(state.data.expanded, true)
+  state.toggle()
+  assert.equal(state.data.expanded, false)
+  state.toggle()
+  state.data.text = '换成另一条很长的待办详情'
+  component.observers.text.call(state, state.data.text)
+  assert.equal(state.data.expanded, false)
+  assert.equal(state.data.hasOverflow, true)
+  assert.equal(state.data.measuring, false)
 })
 
 test('首页和计划详情复用待办操作，计划内新建保留归属，日期和分享入口在计划摘要', async () => {
@@ -837,7 +1017,7 @@ test('首页和计划详情复用待办操作，计划内新建保留归属，�
   const markup = read('miniprogram/pages/plan/index.wxml')
   assert.doesNotMatch(markup, /仅你一人|<t-cell\b/)
   const summary = markup.split('计划待办')[0]
-  assert.match(summary, /<xl-when compact label="调整计划日期"/)
+  assert.match(summary, /<xl-when custom-trigger label="调整计划日期"/)
   assert.match(summary, /bindtap="show"/)
   assert.match(summary, /bindtap="copy"/)
   assert.match(controls, /bindtap="newTask"/)

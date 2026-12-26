@@ -11,6 +11,7 @@
     "t-tab-bar-item": "/miniprogram_npm/tdesign-miniprogram/tab-bar-item/tab-bar-item",
     "t-avatar-group": "/miniprogram_npm/tdesign-miniprogram/avatar-group/avatar-group",
     "xl-when": "/components/when/index",
+    "xl-empty": "/components/empty/index",
     "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon",
     "t-textarea": "/miniprogram_npm/tdesign-miniprogram/textarea/textarea"
   },

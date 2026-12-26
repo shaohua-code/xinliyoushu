@@ -3,21 +3,21 @@
   display: block;
   box-sizing: border-box;
   margin: 0;
-  padding: 12px 0;
-  font: 400 13px/20px var(--font);
+  padding: var(--space-3) 0;
+  font: 400 var(--text-body)/var(--leading-body) var(--font);
   color: var(--ink);
   background: transparent;
   border-radius: 0;
 }
 .avatar-button::after { border: 0; }
-.avatar-value { gap: 8px; }
+.avatar-value { gap: var(--space-2); }
 .photo { width: 44px; height: 44px; border-radius: 50%; }
 .nickname-row { min-height: 54px; border-top: 1rpx solid var(--line); }
-.nickname { text-align: right; font-size: 13px; line-height: 20px; min-height: 44px; }
+.nickname { text-align: right; font-size: var(--text-body); line-height: var(--leading-body); min-height: 44px; }
 .nickname-placeholder { color: var(--muted); }
-.name-error { padding-bottom: 12px; text-align: right; }
-.notice { margin: -8px 4px 0; }
-.audience { margin: 0 4px 16px; line-height: 20px; }
+.name-error { padding-bottom: var(--space-3); text-align: right; }
+.notice { margin: calc(0px - var(--space-2)) var(--space-1) 0; }
+.audience { margin: 0 var(--space-1) var(--space-4); line-height: var(--leading-body); }
 .portrait-canvas {
   position: fixed;
   width: 192px;

@@ -4,73 +4,74 @@
   <template wx:if="{{loading}}" is="skeleton" data="{{scene:tab,navigation:true}}"/>
   <view wx:elif="{{error}}" class="box status">
     <view class="title">暂时无法同步</view>
-    <view class="sub mt">{{error}}</view>
+    <view class="sub mt ellipsis">{{error}}</view>
     <t-button custom-style="width:auto;margin:0" theme="primary" variant="text" loading="{{syncing}}" bind:tap="refresh">重新连接</t-button>
   </view>
   <block wx:else>
     <block wx:if="{{tab==='today'}}">
-      <view class="between section-bar agenda-head">
-        <view class="row">
-          <text class="focus-title">{{date===today?'今日待办':'当日待办'}}</text>
-          <text wx:if="{{date!==today}}" class="link indent" data-day="{{today}}" bindtap="chooseDay" hover-class="tap" aria-role="button">回今天</text>
-        </view>
-        <xl-when class="agenda-when" compact label="查看日期" mode="date" calendar value="{{date}}" accent="{{accent}}" bind:change="date"/>
-      </view>
       <view class="agenda">
-        <view class="row week" aria-role="tablist">
-          <view class="week-arrow" data-d="-7" bindtap="shiftWeek" hover-class="tap" aria-role="button" aria-label="上一周"><t-icon name="chevron-left" size="16px"/></view>
-          <view wx:for="{{week}}" wx:key="iso" class="weekday" data-day="{{item.iso}}" bindtap="chooseDay" hover-class="tap" aria-role="tab" aria-selected="{{item.iso===date}}" aria-label="{{item.text + (item.scheduled?'，有待办':'')}}">
-            <view class="day {{item.iso===date?'selected':''}}">
-              <text class="weekday-label">{{item.iso===today?'今':item.label}}</text>
-              <view class="number">{{item.number}}</view>
-              <view class="dot {{item.scheduled?'marked':''}}"/>
+        <view class="between agenda-head">
+          <xl-when custom-trigger label="选择日期" mode="date" calendar value="{{date}}" accent="{{accent}}" bind:change="date">
+            <view class="row date-block">
+              <text class="date-title">{{otherYear ? otherYear + '年' : ''}}{{monthNumber}}月{{dayNumber}}日</text>
+              <text class="date-week">{{weekLabel}}</text>
+              <view wx:if="{{date===today}}" class="today-chip">今</view>
+            </view>
+          </xl-when>
+          <!-- AI 计划入口：收进日期行右侧，圆形加号按钮 -->
+          <view class="agenda-add" bindtap="ai" hover-class="tap" aria-role="button" aria-label="让 AI 帮我做计划"><t-icon name="add" size="20px"/></view>
+        </view>
+        <view class="week" aria-role="tablist" bindtouchstart="weekStart" bindtouchend="weekEnd">
+          <view wx:for="{{week}}" wx:key="iso" class="weekday" data-day="{{item.iso}}" bindtap="chooseDay" hover-class="tap" aria-role="tab" aria-selected="{{item.iso===date}}" aria-label="{{item.text + (item.iso===today?'，今天':'') + (item.scheduled?'，有待办':'')}}">
+            <view class="day-cell {{item.iso===today?'is-today':''}} {{item.iso===date?'is-selected':''}}">
+              <text class="dow">{{item.iso===today?'今':item.label}}</text>
+              <view class="dom-wrap"><text class="dom">{{item.number}}</text></view>
+              <view class="day-dot {{item.scheduled?'marked':''}}"/>
             </view>
           </view>
-          <view class="week-arrow" data-d="7" bindtap="shiftWeek" hover-class="tap" aria-role="button" aria-label="下一周"><t-icon name="chevron-right" size="16px"/></view>
-        </view>
-        <view class="day-progress row" wx:if="{{rows.length}}">
-          <view class="grow track"><view class="fill {{leftCount?'':'complete'}}" style="width:{{progress}}%"/></view>
-          <text class="sub indent {{leftCount?'':'success'}}">{{leftCount?'已完成 '+(rows.length-leftCount)+'/'+rows.length:'全部完成'}}</text>
         </view>
       </view>
-      <view class="row notice-bar" wx:if="{{pendingCount}}" bindtap="community" hover-class="tap" aria-role="button">
-        <t-icon name="pending" size="16px"/><text class="grow indent">{{pendingCount}} 条协作消息待处理</text><t-icon name="chevron-right" size="15px"/>
+      <view class="row notice-bar" wx:if="{{pendingCount}}" bindtap="community" hover-class="tap" aria-role="button" aria-label="查看{{pendingCount}}条待处理协作消息">
+        <t-icon name="pending" size="17px"/><text class="grow indent ellipsis">{{pendingCount}} 条协作消息待处理</text><t-icon name="chevron-right" size="16px"/>
       </view>
-      <template wx:if="{{rows.length}}" is="taskList" data="{{rows,remaining:leftCount,expanded,writing,me,daily:true}}"/>
-      <view wx:else class="box center empty-day">
-        <view class="empty-art"><image src="/assets/empty-hero.png" class="empty-image" mode="aspectFit" aria-hidden="{{true}}"/></view>
-        <view class="title">{{date===today?'今天':'这一天'}}还没有待办</view>
-        <view class="link empty-add" bindtap="newTask" hover-class="tap" aria-role="button"><t-icon name="add" size="17px"/>添加待办</view>
-      </view>
-      <view class="box ai-shortcut">
-        <view class="row ai-link" bindtap="ai" hover-class="tap" aria-role="button">
-          <view class="mini-symbol"><t-icon name="ai" size="18px"/></view>
-          <text class="grow indent bold">让 AI 帮我做计划</text><t-icon name="chevron-right" size="16px" color="var(--icon)"/>
+      <block wx:if="{{rows.length}}">
+        <view class="between section-bar home-task-head">
+          <view class="grow">
+            <view class="row task-heading">
+              <text class="title ellipsis">{{date===today?'今日待办':monthNumber+'月'+dayNumber+'日'}}</text>
+              <text wx:if="{{leftCount}}" class="sub remaining">剩 {{leftCount}} 件</text>
+            </view>
+            <!-- 进度只靠进度条表达，不再显示已完成计数文字 -->
+            <view class="row day-progress {{leftCount?'':'all-done'}}">
+              <view class="day-track"><view class="day-fill" style="width:{{progress}}%"/></view>
+            </view>
+          </view>
         </view>
-        <view wx:if="{{!rows.length}}" class="row samples">
-          <view wx:for="{{samples}}" wx:key="*this" data-i="{{index}}" bindtap="example" hover-class="tap" class="sample-pill" aria-role="button">{{item}}</view>
-        </view>
+        <template is="taskList" data="{{rows,remaining:leftCount,expanded,writing,me,daily:true}}"/>
+      </block>
+      <!-- 空状态：统一使用 xl-empty 组件，添加入口内置 -->
+      <xl-empty wx:else title="{{date===today?'今天还没有待办':'这天还没有待办'}}" desc="记下第一件小事，一天就有章法" action="添加待办" bind:action="newTask"/>
+      <view wx:if="{{undo && !quick && !question}}" class="row undo-bar" aria-role="status">
+        <t-icon name="check" size="19px"/>
+        <text class="grow ellipsis">已完成「{{undo.title}}」</text>
+        <view class="undo-action" bindtap="undoDone" hover-class="tap" aria-role="button" aria-label="撤销完成">撤销</view>
       </view>
     </block>
 
     <block wx:elif="{{tab==='plans'}}">
-      <view class="row planner-entry" hover-class="tap" bindtap="ai" aria-role="button">
-          <image class="planner-art" src="/assets/hero.png" mode="aspectFit" aria-hidden="{{true}}"/>
-        <view class="planner-copy">
-          <view class="row"><text class="planner-title">AI 制定计划</text><t-icon name="chevron-right" size="15px"/></view>
-          <view class="tight">说说想法，拆成每天的待办</view>
-        </view>
-      </view>
-      <view class="between section-bar plan-toolbar">
-        <view class="row filters" aria-role="tablist">
-          <view wx:for="{{filters}}" wx:key="*this" class="filter {{filter===index?'active':''}}" bindtap="filter" data-i="{{index}}" aria-role="tab" aria-selected="{{filter===index}}" hover-class="tap">
-            {{item}}<text wx:if="{{item==='待处理' && jobs.length}}" class="filter-count">{{jobs.length > 99 ? '99+' : jobs.length}}</text>
+      <!-- 固定头：筛选条 + AI 加号吸顶，下方列表滚动 -->
+      <view class="plans-head">
+        <view class="between section-bar plan-toolbar">
+          <view class="seg" aria-role="tablist">
+            <view wx:for="{{filters}}" wx:key="*this" class="seg-item {{filter===index?'seg-active':''}}" bindtap="filter" data-i="{{index}}" aria-role="tab" aria-selected="{{filter===index}}" hover-class="tap">
+              <text>{{item}}</text><text wx:if="{{item==='待处理' && jobs.length}}" class="seg-count">{{jobs.length > 99 ? '99+' : jobs.length}}</text>
+            </view>
           </view>
+          <!-- AI 创建入口：筛选条右侧圆形加号 -->
+          <view class="toolbar-add" bindtap="ai" hover-class="tap" aria-role="button" aria-label="AI 制定计划"><t-icon name="add" size="22px"/></view>
         </view>
-        <view class="link" bindtap="newPlanForm" hover-class="tap" aria-role="button"><t-icon name="add" size="16px"/>新建计划</view>
       </view>
       <block wx:if="{{filter===2}}">
-        <view wx:if="{{jobs.length}}" class="sub draft-hint">草稿确认后加入进行中，左滑可删除</view>
         <view wx:if="{{jobs.length}}" class="box drafts">
           <view wx:for="{{jobs}}" wx:key="id" class="draft-swipe">
             <view
@@ -93,37 +94,42 @@
             <view class="draft-delete" data-id="{{item.id}}" bindtap="deleteJob" aria-role="button" aria-label="删除草稿{{item.title}}">删除</view>
           </view>
         </view>
-        <view wx:else class="box blank">
-          <view class="avatar-fallback"><t-icon name="check" size="22px"/></view>
-          <view class="bold">没有待处理草稿</view>
-          <view class="sub tight">开始一个 AI 计划后，草稿会在这里等待你确认</view>
-          <view class="link empty-add" bindtap="ai" hover-class="tap" aria-role="button"><t-icon name="ai" size="17px"/>开始安排</view>
-        </view>
+        <xl-empty wx:else title="没有待处理草稿" desc="开始一个 AI 计划后，草稿会在这里等待你确认" action="开始安排" bind:action="ai"/>
       </block>
-      <view wx:for="{{plans}}" wx:key="id" class="box plan-card" bindtap="plan" hover-class="tap" data-id="{{item.id}}" aria-role="button">
-        <view class="row">
-          <image class="cover" src="{{item.cover}}" mode="aspectFill" aria-hidden="{{true}}"/>
-          <view class="grow indent">
+      <!-- 计划卡左滑露出删除按钮：发起人删除整个计划，普通成员退出计划 -->
+      <view wx:for="{{plans}}" wx:key="id" class="row-swipe">
+        <view class="swipe-remove" data-id="{{item.id}}" catchtap="removePlanRow" aria-role="button" aria-label="删除计划{{item.title}}"><t-icon name="delete" size="20px"/><text>删除</text></view>
+        <!-- 静止时不输出 transform，避免真机圆角裁剪合成层留下轮廓残影 -->
+        <view class="row-swipe-main" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
+          <view class="box plan-card" bindtap="plan" hover-class="tap" data-id="{{item.id}}" aria-role="button">
             <view class="row">
-              <text class="grow ellipsis plan-title">{{item.title}}</text>
-              <t-icon name="chevron-right" size="15px" color="var(--icon)"/>
+              <!-- 封面缺失时用主题色占位块，避免列表出现空白裂图位 -->
+              <image wx:if="{{item.cover}}" class="cover" src="{{item.cover}}" mode="aspectFill" aria-hidden="{{true}}"/>
+              <view wx:else class="cover cover-fallback" aria-hidden="{{true}}"><t-icon name="flag" size="24px"/></view>
+              <view class="grow indent">
+                <view class="row">
+                  <text class="grow ellipsis plan-title">{{item.title}}</text>
+                  <t-icon name="chevron-right" size="15px" color="var(--icon)"/>
+                </view>
+                <view class="sub tight ellipsis">{{item.day}}{{item.preparation?' · '+item.preparation:''}}</view>
+              </view>
             </view>
-            <view class="sub tight ellipsis">{{item.day}}{{item.preparation?' · '+item.preparation:''}}</view>
+            <!-- 底部行：进度条占满、数字比例紧跟其后，成员靠右；无待办时不显示 -->
+            <view wx:if="{{item.count || item.members.length>1}}" class="row progress-line">
+              <block wx:if="{{item.count}}">
+                <view class="track grow"><view class="fill {{filter?'complete':''}}" style="width:{{item.progress}}%"/></view>
+                <text class="progress-num">{{item.done}}/{{item.count}}</text>
+              </block>
+              <view class="row members-tail" wx:if="{{item.members.length>1}}">
+                <t-avatar-group size="20px" max="{{3}}"><t-avatar wx:for="{{item.members}}" wx:for-item="u" wx:key="id" image="{{portraits['u'+u.id]||''}}" icon="user" alt="{{u.name}}"/></t-avatar-group>
+                <text class="indent">{{item.members.length}} 人参与</text>
+              </view>
+            </view>
           </view>
         </view>
-        <view class="between progress sub">
-          <text>{{item.count?'已完成 '+item.done+'/'+item.count+' 项':'暂无待办'}}</text>
-          <view class="row" wx:if="{{item.members.length>1}}">
-            <t-avatar-group size="20px" max="{{3}}"><t-avatar wx:for="{{item.members}}" wx:for-item="u" wx:key="id" image="{{portraits['u'+u.id]||''}}" icon="user" alt="{{u.name}}"/></t-avatar-group>
-            <text class="indent">{{item.members.length}} 人参与</text>
-          </view>
-        </view>
-        <view wx:if="{{item.count}}" class="track"><view class="fill {{filter?'complete':''}}" style="width:{{item.progress}}%"/></view>
       </view>
-      <view wx:if="{{filter!==2 && !plans.length}}" class="box blank">
-        <view class="avatar-fallback"><t-icon name="{{filter===1?'check':'task'}}" size="22px"/></view>
-        <view class="bold">{{filter===1?'还没有完成的计划':'还没有进行中的计划'}}</view>
-        <view class="sub tight" wx:if="{{filter===0}}">点「新建计划」自己安排，或让 AI 帮你拆解</view>
+      <view wx:if="{{filter!==2 && !plans.length}}" class="box">
+        <xl-empty title="{{filter===1?'还没有完成的计划':'还没有进行中的计划'}}" desc="{{filter===0?'点右上角「+」，说说想法自动拆解':''}}"/>
       </view>
     </block>
 
@@ -177,16 +183,8 @@
     <view class="popup" wx:elif="{{panel==='help'}}">
       <view class="title">使用帮助</view>
       <view class="item"><view class="bold">只想记一件事？</view><view class="sub tight">在「今天」选好日期，点「添加待办」，只填名称就能保存。点圆圈标记完成，展开已完成列表可恢复。</view></view>
-      <view class="item"><view class="bold">怎么安排多天的事情？</view><view class="sub tight">在「计划」里手动新建或用 AI 拆解。打开计划可按日期查看准备工作。调整计划日期不会改变已有待办日期。</view></view>
+      <view class="item"><view class="bold">怎么安排多天的事情？</view><view class="sub tight">在「计划」里用 AI 拆解。打开计划可按日期查看准备工作。调整计划日期不会改变已有待办日期。</view></view>
       <view class="item"><view class="bold">想和别人一起做？</view><view class="sub tight">用手机微信打开自己创建的计划，点「邀请好友」。好友申请后，到「我的」里的消息通知确认。</view></view>
-    </view>
-  </t-popup>
-  <t-popup visible="{{newPlan}}" placement="bottom" close-btn bind:visible-change="closeForm">
-    <view class="popup">
-      <view class="title">新建计划</view>
-      <t-input cursor-color="{{accent}}" label="计划名" placeholder="填写计划名称" value="{{planName}}" maxlength="{{60}}" bind:change="updateName"/>
-      <xl-when label="计划日期" mode="date" calendar value="{{planDate}}" accent="{{accent}}" bind:change="updateDate"/>
-      <view class="mt primary-action"><t-button custom-style="width:100%;margin:0" block theme="primary" loading="{{creating}}" disabled="{{creating}}" bind:tap="createPlan">创建计划</t-button></view>
     </view>
   </t-popup>
 </view>

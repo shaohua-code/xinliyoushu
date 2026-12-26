@@ -1,22 +1,48 @@
-.plan-date { display: flex; margin: 0 0 -8px; }
-.plan-note { color: var(--note); margin-top: 12px; white-space: pre-wrap; }
-.members { margin-top: 12px; }
-.plan-actions { gap: var(--gap); margin-top: 16px; }
+/* 身份区：标题下的日期胶囊，点按直接弹日历 */
+.plan-date { display: flex; margin-top: var(--space-1); }
+.plan-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--s);
+  color: var(--c);
+  font-size: var(--text-caption);
+  line-height: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+/* 详情主标题略大于全局展示字号，强化层级 */
+.plan-header .focus-title { font-size: 17px; line-height: 24px; }
+/* 信息行：头像 + 参与人数 + 数量摘要集中一行 */
+.plan-meta { margin-top: var(--space-3); gap: 10px; }
+/* 操作区：无边框胶囊按钮，主题色主、中性辅 */
+.plan-actions { gap: var(--gap); margin-top: var(--space-4); }
 .plan-action {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 40px;
   gap: 6px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
   font-weight: 500;
-  border: 1rpx solid var(--line);
-  border-radius: 12px;
-  color: var(--note);
-  background: #F1F3F6;
 }
 .invite-busy { opacity: 0.62; }
 .invite { background: var(--s); color: var(--c); }
-.plan-progress { width: 48%; max-width: 192px; font-variant-numeric: tabular-nums; }
-.invite-card { margin: 16px 0; background: var(--canvas); border: 1rpx solid var(--line); border-radius: 12px; padding: 12px; }
+.invite-card { margin: var(--space-4) 0; background: var(--canvas); border: 1rpx solid var(--line); border-radius: 12px; padding: var(--space-3); }
+/* 可直接添加的伙伴列表：软底行 + 添加标签 */
+.partner-list { margin-top: var(--space-2); max-height: 220px; overflow-y: auto; }
+.partner-row { min-height: 56px; padding: var(--space-2) 0; }
+.partner-row + .partner-row { border-top: 1rpx solid var(--line-soft); }
 
-.plan-work { margin-top: 14px; }
+/* 区块标题从全局 18px 收敛，与首页一致 */
+.heading .title { font-size: 14px; line-height: 22px; }
+/* 标题行间距收紧：上方卡片自带 12px 外边距，避免两段外边距叠加出大空隙 */
+.heading.section-bar { margin: 2px 0 0; padding-bottom: 8px; min-height: 40px; }
+.plan-header { align-items: flex-start; }

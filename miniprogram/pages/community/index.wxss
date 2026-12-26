@@ -1,2 +1,1 @@
-.blank .avatar-fallback { margin: 4px auto 12px; }
-.blank .link { margin-top: 12px; padding: 0 20px; background: var(--s); border-radius: 12px; }
+.status-actions { justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }

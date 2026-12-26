@@ -67,7 +67,8 @@ function preview(text) {
   if (summary) {
     try { overview = JSON.parse('"' + summary + '"').slice(0, 360) } catch {}
   }
-  return { kind: tasks ? 'tasks' : 'form', count: titles.length, items: titles.slice(-3), overview }
+  // count 与 items 全量下发，直播预览完整展示已拟好的每一条
+  return { kind: tasks ? 'tasks' : 'form', count: titles.length, items: titles, overview }
 }
 
 function checkDetails(draft, conversation) {

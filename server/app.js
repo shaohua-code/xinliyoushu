@@ -9,6 +9,7 @@ const { createAuthRouter } = require('./routes/auth')
 const { createDataRouter } = require('./routes/data')
 const { createPlanGenerator } = require('./ai/plan-generator')
 const { createConversationService } = require('./ai/conversation')
+const { createSpeechService } = require('./ai/speech')
 
 function createApp({
   store,
@@ -18,6 +19,7 @@ function createApp({
   local = false,
   generatePlan = createPlanGenerator(),
   conversation = createConversationService(),
+  transcribe = createSpeechService(),
 }) {
   const app = express()
   const session = createSession(sessionSecret || crypto.randomBytes(32).toString('hex'))
@@ -36,7 +38,7 @@ function createApp({
     session,
     localUserId,
   }))
-  app.use('/api/data', createDataRouter({ store, session, generatePlan, conversation }))
+  app.use('/api/data', createDataRouter({ store, session, generatePlan, conversation, transcribe }))
   app.get('/healthz', (_req, res) => res.json({ ok: true }))
   return app
 }

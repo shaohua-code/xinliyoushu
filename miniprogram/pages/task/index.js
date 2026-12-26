@@ -13,12 +13,15 @@ Page({
     changed: false,
     people: [],
     choosingOwner: false,
+    pickingOwner: false,
   },
 
   onLoad(query) {
     this.id = query.id || ''
     this.planId = query.plan || ''
     this.initialDay = /^\d{4}-\d{2}-\d{2}$/.test(query.day) ? query.day : d.day()
+    // 左滑「编辑」入口带 edit=1 进入：详情数据就绪后直接展开编辑表单
+    this.openInEdit = query.edit === '1'
     if (!this.id) {
       this.setData({ isNew: true })
       wx.setNavigationBarTitle({ title: '新建待办' })
@@ -71,6 +74,9 @@ Page({
         open: false,
         owner: d.me(),
       }
+      const owners = this.owners()
+      // 负责人弹层要展示头像，提前把成员头像绘制进 portraits
+      d.paintAvatars(this, owners.map((person) => person.id))
       this.setData(
         Object.assign(data, {
           isNew: true,
@@ -79,7 +85,7 @@ Page({
           planName: this.p ? this.p.title : '个人待办',
           editing: true,
           form,
-          owners: this.owners(),
+          owners,
           ownerLabel: this.ownerLabel(form.owner),
         }),
       )
@@ -95,12 +101,22 @@ Page({
       people.map((u) => u.id),
     )
     const editing = this.data.editing && d.editable(p, t)
+    // 截止提醒：按剩余天数换算一句紧迫提示，已完成的待办不再提示。
+    const due = this.deadline(t)
+    // 步骤进度：供进度条宽度与完成态使用。
+    const stepPercent = t.steps.length ? Math.round((100 * t.steps.filter((s) => s.done).length) / t.steps.length) : 0
     // A background refresh must not silently rebase an unsaved edit onto another person's changes.
+    const owners = this.owners()
+    // 负责人弹层要展示头像，补齐负责人成员的头像
+    d.paintAvatars(this, owners.map((person) => person.id))
     this.setData(
       Object.assign(data, {
         row: d.presentTask(p, t),
+        dueHint: due.hint,
+        dueTone: due.tone,
+        stepPercent,
         people,
-        owners: this.owners(),
+        owners,
         personal: !!p.private,
         shared: p.members.length > 1,
         planName: p.title,
@@ -109,11 +125,30 @@ Page({
         popup: false,
       }),
     )
+    // 来自左滑「编辑」的进入：待办可编辑时直接展开编辑表单，仅触发一次
+    if (this.openInEdit) {
+      this.openInEdit = false
+      if (!this.data.busy && d.editable(p, t)) this.edit()
+    }
   },
 
   unavailable() {
     this.p = this.t = null
     this.setData({ row: null, editing: false, error: '这项内容已移除，或你还没加入这个计划。' })
+  },
+
+  // 把截止日期换算成剩余天数提示：已逾期红色、今明两天主题色、其余不提示。
+  deadline(t) {
+    if (t.done || !/^\d{4}-\d{2}-\d{2}$/.test(t.day)) return { hint: '', tone: '' }
+    const toUTC = (iso) => {
+      const [y, m, dd] = iso.split('-').map(Number)
+      return Date.UTC(y, m - 1, dd)
+    }
+    const diff = Math.round((toUTC(t.day) - toUTC(d.day())) / 86400000)
+    if (diff < 0) return { hint: '已逾期' + -diff + '天', tone: 'over' }
+    if (diff === 0) return { hint: '今天到期', tone: 'warn' }
+    if (diff === 1) return { hint: '明天到期', tone: 'warn' }
+    return { hint: '', tone: '' }
   },
 
   owners() {
@@ -190,13 +225,59 @@ Page({
     })
   },
 
-  assign() {
-    this.edit()
-    if (this.data.editing && !this.data.busy) this.setData({ choosingOwner: true })
+  // 详情页直接打开责任分配弹层，不跳转编辑页
+  openAssign() {
+    if (this.data.busy || !this.data.row || !this.data.row.can || !this.data.owners.length) return
+    this.editRev = this.p.rev
+    this.setData({ pickingOwner: true })
   },
 
-  toggleOwner() {
-    if (!this.data.busy) this.setData({ choosingOwner: !this.data.choosingOwner })
+  hidePicking() {
+    this.setData({ pickingOwner: false })
+  },
+
+  // 详情页直接改责任：选择即保存
+  chooseAssign(e) {
+    const id = Number(e.currentTarget.dataset.id)
+    const t = this.t
+    if (this.data.busy || !t || !d.editable(this.p, t)) return
+    if (!this.data.owners.some((p) => p.id === id) || id === t.owner) return this.setData({ pickingOwner: false })
+    this.setData({ pickingOwner: false })
+    return this.write('editTask', { task: this.detailTask({ owner: id }) }, '负责人已更新')
+  },
+
+  // 详情页日历选完截止日期直接保存，时间保持不变
+  changeDay(e) {
+    const value = e.detail.value
+    const t = this.t
+    if (!value || this.data.busy || !t || !d.editable(this.p, t) || value === t.day) return
+    this.editRev = this.p.rev
+    return this.write('editTask', { task: this.detailTask({ day: value }) }, '截止时间已更新')
+  },
+
+  // 以当前待办构造完整保存载荷，仅覆盖传入的字段
+  detailTask(patch = {}) {
+    const t = this.t
+    const owner = patch.owner !== undefined ? patch.owner : t.owner
+    const task = {
+      title: t.title,
+      day: patch.day || t.day,
+      time: t.time || '',
+      note: t.note || '',
+      steps: t.steps.map((s) => s.text),
+    }
+    if (this.data.owners.length && this.data.owners.some((p) => p.id === owner)) task.owner = owner
+    return task
+  },
+
+  // 打开负责人底部弹层
+  openOwner() {
+    if (!this.data.busy) this.setData({ choosingOwner: true })
+  },
+
+  // 弹层关闭（遮罩/关闭按钮）时同步状态
+  hideOwner() {
+    this.setData({ choosingOwner: false })
   },
 
   chooseOwner(e) {

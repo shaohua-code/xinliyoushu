@@ -1,0 +1,84 @@
+/* 空状态卡片：纸面底 + 细描边 + 轻阴影，避免直接铺在画布上显得单调 */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--space-3, 12px);
+  margin-bottom: var(--gap, 8px);
+  padding: 40px var(--space-4, 16px) 36px;
+  text-align: center;
+  background: var(--paper, #FFFFFF);
+  border: 1rpx solid var(--line-soft, rgba(31, 37, 48, .055));
+  border-radius: var(--radius, 16px);
+  box-shadow: 0 10px 28px -14px rgba(31, 37, 48, .14);
+}
+/* 统一插画容器：主题色大圆打底 */
+.empty-figure {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin-bottom: var(--space-4, 16px);
+}
+.empty-figure::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--s, #EFEBF7);
+  box-shadow: 0 10px 22px -10px var(--s, #EFEBF7);
+}
+/* 白色便签卡：「等待填写的一页」，全场景统一隐喻 */
+.empty-sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 34px;
+  height: 42px;
+  padding: 0 7px;
+  border: 1rpx solid var(--line, #E4E7ED);
+  border-radius: 8px;
+  background: var(--paper, #FFFFFF);
+  box-shadow: 0 6px 14px -6px rgba(31, 37, 48, .18);
+  transform: translate(-50%, -50%) rotate(-5deg);
+}
+.empty-line { height: 4px; border-radius: 2px; background: var(--fill, #EDEFF4); }
+.empty-line.accent { background: var(--c, #72559F); opacity: .5; }
+.w1 { width: 100%; }
+.w2 { width: 72%; }
+.w3 { width: 46%; }
+/* 点缀：右上圆点 + 左下细环，随主题色 */
+.empty-dot { position: absolute; top: 6px; right: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #72559F); opacity: .3; }
+.empty-ring { position: absolute; bottom: 9px; left: 11px; width: 10px; height: 10px; border: 2px solid var(--c, #72559F); border-radius: 50%; opacity: .22; }
+.empty-title {
+  font-size: var(--text-body, 15px);
+  line-height: var(--leading-body, 22px);
+  font-weight: 600;
+  color: var(--ink, #1F2530);
+}
+.empty-desc {
+  margin-top: 2px;
+  font-size: var(--text-small, 13px);
+  line-height: var(--leading-small, 18px);
+  color: var(--muted, #5C6675);
+}
+/* 内置操作按钮：主题浅色胶囊 */
+.empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  margin-top: var(--space-4, 16px);
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--s, #EFEBF7);
+  color: var(--c, #72559F);
+  font-size: var(--text-small, 13px);
+  line-height: var(--leading-small, 18px);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.empty-pressed { opacity: .68; }

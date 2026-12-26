@@ -1,9 +1,62 @@
-.context { margin-bottom: 12px; }
-.context .grow { margin-left: 8px; }
-.editor { padding-top: 4px; padding-bottom: 4px; }
+.context { margin-bottom: var(--space-3); }
+.context .grow { margin-left: var(--space-2); }
+.editor {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  /* 表单行统一层级：标签次要色、值主色，与详情页信息行一致。 */
+  --td-input-label-text-color: var(--muted);
+  --td-cell-title-color: var(--muted);
+  --td-cell-note-color: var(--ink);
+}
 .instructions .label:first-child { margin-top: 0; }
 .byline { justify-content: flex-end; max-width: 42vw; }
 .memo { white-space: pre-line; }
-.owner-option { min-height: 44px; }
-.owner-option.picked { color: var(--c); background: var(--s); border-radius: 10px; padding-left: 10px; padding-right: 10px; }
-.owner-hint { padding: 8px 0 12px; }
+/* 无步骤时备注是卡片首个元素，去掉顶部间距。 */
+.note-first { margin-top: 0; }
+
+/* 信息行：图标锚点 + 标签次要色 + 值主色，形成清晰的扫读线 */
+.meta { margin-top: var(--space-2); }
+.meta-row { display: flex; align-items: center; min-height: 48px; }
+.meta-row + .meta-row { border-top: 1rpx solid var(--line); }
+.meta-icon { display: flex; flex-shrink: 0; margin-right: var(--space-2); color: var(--icon); }
+.meta-label { flex-shrink: 0; font-size: var(--text-small); line-height: var(--leading-small); color: var(--muted); }
+.meta-body { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; margin-left: var(--space-3); }
+.meta-val { color: var(--ink); font-weight: 500; font-size: var(--text-body); line-height: var(--leading-body); font-variant-numeric: tabular-nums; }
+.meta-arrow { color: var(--icon); }
+/* 顶部编辑/删除图标按钮：置于状态标签右侧，灰色低存在感，删除走二次确认 */
+.detail-acts { display: flex; align-items: center; gap: 2px; margin-left: var(--space-2); }
+.detail-act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--icon);
+}
+.due-hint { flex-shrink: 0; margin-left: 6px; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--muted); }
+.due-hint.warn { color: var(--c); }
+.due-hint.over { color: var(--danger); }
+
+/* 状态标签：中性底 + 状态点，颜色只表达真实状态 */
+.detail-tag { gap: 5px; height: 24px; padding: 0 var(--space-2); border-radius: 12px; background: var(--fill); color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-caption); }
+.tag-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--icon); }
+.dot-live .tag-dot { background: var(--c); }
+.dot-done .tag-dot { background: var(--success); }
+.dot-warn .tag-dot { background: var(--warning); }
+.dot-idle .tag-dot { background: var(--icon); }
+
+/* 执行步骤：6px 进度条，主题色填充，全部完成转绿色 */
+.step-track { height: 6px; margin-top: 10px; border-radius: 999px; }
+.step-fill { background: var(--c); }
+.step-fill.complete { background: var(--success); }
+.step-count { font-variant-numeric: tabular-nums; }
+.task-step-row { display: flex; align-items: flex-start; gap: var(--space-2); }
+.task-step-check { flex: none; width: 44px; --td-spacer: 0px; --td-checkbox-vertical-padding: 11px; }
+.task-step-text { padding-top: 11px; }
+
+/* 负责人弹层：52px 头像行，选中浅底胶囊 + 右侧勾选 */
+.owner-option { min-height: 52px; padding: 0 var(--space-2); border-radius: 14px; transition: background-color .16s ease; }
+.owner-option + .owner-option { margin-top: 2px; }
+.owner-option.picked { color: var(--pressed); background: var(--s); font-weight: 500; }
+.owner-hint { padding: 10px var(--space-2) var(--space-1); }

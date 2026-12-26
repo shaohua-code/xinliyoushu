@@ -1,5 +1,6 @@
 const d = require('../../lib/data')
 const quickTask = require('../../lib/quick')
+const rowSwipe = require('../../lib/rowswipe')
 const shareImage = '/assets/hero.png'
 const expiry = (n) => {
   const t = new Date(n)
@@ -17,7 +18,8 @@ const expiry = (n) => {
 Page({
   ...d.dialog,
   ...quickTask,
-  data: { portraits: {}, popup: false, ...d.defaultColors },
+  ...rowSwipe,
+  data: { portraits: {}, popup: false, metaText: '', partners: [], ...d.defaultColors },
   onLoad(o) {
     this.id = o.id
     wx.hideShareMenu()
@@ -67,10 +69,31 @@ Page({
     )
       this.invalidateTicket()
     d.paintAvatars(this, p.members.slice(0, 5).concat(p.invites.map((i) => i.by).filter(Boolean)))
+    const view = d.presentPlan(p)
+    // 可直接添加的伙伴：其他计划里合作过、且尚未加入本计划的成员（附合作计划数）
+    const known = new Set(p.members)
+    const partnerCounts = new Map()
+    for (const other of d.plans()) {
+      if (other.id === p.id) continue
+      for (const uid of other.members) {
+        if (uid === d.me() || known.has(uid)) continue
+        partnerCounts.set(uid, (partnerCounts.get(uid) || 0) + 1)
+      }
+    }
+    const partners = Array.from(partnerCounts, ([id, common]) => ({ ...d.person(id), common }))
+    d.paintAvatars(this, partners.map((u) => u.id))
+    // 信息行摘要：待办数、提前准备、待认领拼成一行，避免卡片内容分散
+    const metaText = [
+      view.count ? view.count + ' 项待办' : '',
+      view.preparation,
+      view.members.length > 1 && view.unclaimed ? view.unclaimed + ' 项待认领' : '',
+    ].filter(Boolean).join(' · ')
     this.setData({
       ...d.palette(),
       error: '',
-      p: d.presentPlan(p),
+      p: view,
+      metaText,
+      partners,
       rows,
       expanded: this.data.expanded == null ? p.tasks.length > 0 && p.tasks.every((t) => t.done) : this.data.expanded,
       pending: p.invites.map((i) => ({ ...i, name: d.name(i.by), expiry: expiry(i.until) })),
@@ -147,6 +170,16 @@ Page({
     if (this.openedShare) this.ticket = null
     this.openedShare = false
     this.setData({ popup: false })
+  },
+  async addPartner(e) {
+    // 把合作过的伙伴直接加入计划，无需邀请卡与申请流程
+    if (this.data.writing) return
+    const userId = e.currentTarget.dataset.id
+    const added = await this.write('addPartner', { userId })
+    if (added) {
+      d.toast('伙伴已加入计划')
+      this.hide()
+    }
   },
   onShareAppMessage(e) {
     if (e.from === 'button' && this.data.popup && this.ticket && this.ticket.until > Date.now()) {

@@ -29,7 +29,7 @@ async function streamProgress(res, conversation, userId, input) {
   res.end()
 }
 
-function createDataRouter({ store, session, generatePlan, conversation }) {
+function createDataRouter({ store, session, generatePlan, conversation, transcribe }) {
   const router = express.Router()
   const jobs = createGenerationJobs(generatePlan)
 
@@ -40,7 +40,12 @@ function createDataRouter({ store, session, generatePlan, conversation }) {
     try {
       const input = req.body || {}
       let data
-      if (input.action === 'generatePlan') {
+      if (input.action === 'voiceStatus') {
+        data = { available: !!transcribe }
+      } else if (input.action === 'transcribeSpeech') {
+        if (!transcribe) throw new ModelError('语音输入暂未开通', 503)
+        data = await transcribe(userId, input.audio)
+      } else if (input.action === 'generatePlan') {
         data = input.jobId === undefined ? await generatePlan(userId, input) : jobs.start(userId, input)
       } else if (input.action === 'generationStatus') {
         data = jobs.get(userId, input.jobId)

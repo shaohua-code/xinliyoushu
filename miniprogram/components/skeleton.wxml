@@ -53,8 +53,8 @@
           <view class="row week">
             <view class="weekday" wx:for="{{[1,2,3,4,5,6,7]}}" wx:key="*this"><view class="sk sk-day"/></view>
           </view>
-          <view class="sk sk-track"/>
         </view>
+        <view class="between home-task-head"><template is="skPair"/><view class="sk sk-date sk-button"/></view>
         <view class="box list"><template is="skTasks" data="{{tools:true}}"/></view>
         <view class="sk sk-banner"/>
       </block>
@@ -106,7 +106,8 @@
             <view class="sk sk-main mt"/><template is="skFields"/>
           </view>
           <view class="box">
-            <view class="sk sk-heading"/>
+            <view class="between"><view class="sk sk-heading"/><view class="sk sk-small"/></view>
+            <view class="sk sk-track"/>
             <view wx:for="{{[56,69,44]}}" wx:key="*this" class="row sk-field">
               <view class="sk sk-check"/><view class="sk indent" style="width:{{item}}%"/>
             </view>

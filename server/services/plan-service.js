@@ -122,6 +122,27 @@ async function execute(store, uid, e, now = Date.now()) {
     await store.setUser(uid, { name, avatar, updatedAt: now })
     return {}
   }
+  if (action === 'removePartner') {
+    // 伙伴是跨计划聚合出的视图：发起人从自己创建且含该伙伴的计划中一并移除
+    must(typeof e.userId === 'string' && e.userId.length >= 6 && e.userId.length <= 64, '请选择要移除的伙伴')
+    const mine = (await store.list(uid)).filter((p) => p.owner === uid && p.members.includes(e.userId))
+    let removed = 0
+    for (const p of mine) {
+      const prev = p.rev
+      p.members = p.members.filter((m) => m !== e.userId)
+      // 伙伴名下未完成的待办退回待认领，进行中的转接请求作废
+      for (const t of p.tasks) {
+        if (t.owner === e.userId && !t.done) {
+          t.owner = -1
+          t.request = null
+        }
+      }
+      p.rev = prev + 1
+      p.updatedAt = now
+      if (await store.replace(p, prev)) removed++
+    }
+    return { removed }
+  }
   if (action === 'create' || (action === 'addTask' && !planId)) {
     const personal = action === 'addTask'
     const conversationId = !personal && typeof e.conversationId === 'string' &&
@@ -162,7 +183,16 @@ async function execute(store, uid, e, now = Date.now()) {
   const prev = p.rev
   p.invites = p.invites.filter((i) => i.until > now)
   const result = { planId }
-  if (action === 'preview' || action === 'apply' || action === 'withdraw') {
+  if (action === 'deletePlan') {
+    // 发起人删除整个计划，普通成员仅退出；非发起人路径复用底部的 rev 乐观锁保存
+    must(member, deny)
+    must(e.rev === prev, stale)
+    if (host) {
+      await store.remove(planId)
+      return result
+    }
+    p.members = p.members.filter((m) => m !== uid)
+  } else if (action === 'preview' || action === 'apply' || action === 'withdraw') {
     must(!p.private, deny)
     if (member) return { planId, member: true }
     must(typeof e.code === 'string' && /^[0-9a-f]{48}$/.test(e.code), expired)
@@ -193,9 +223,15 @@ async function execute(store, uid, e, now = Date.now()) {
   } else {
     must(member, deny)
     must(e.rev === prev, stale)
-    if (action === 'invite' || action === 'revoke' || action === 'review') {
+    if (action === 'invite' || action === 'revoke' || action === 'review' || action === 'addPartner') {
       must(host && !p.private, deny)
-      if (action === 'invite') {
+      if (action === 'addPartner') {
+        // 发起人直接添加合作过的伙伴，跳过邀请卡与申请流程
+        must(typeof e.userId === 'string' && e.userId.length >= 6 && e.userId.length <= 64, '请选择要添加的伙伴')
+        must(e.userId !== uid, '你已在计划中')
+        must(await store.user(e.userId), '对方还没有填写过资料')
+        if (!p.members.includes(e.userId)) p.members.push(e.userId)
+      } else if (action === 'invite') {
         must(await store.user(uid), '请先填写昵称')
         must(p.invites.length < 20, '请先撤回不用的邀请')
         const code = crypto.randomBytes(24).toString('hex')

@@ -295,6 +295,8 @@ function preparation(tasks, target) {
   const days = leadDays(first, target)
   return days ? '提前 ' + days + ' 天准备' : ''
 }
+// 现有封面素材白名单：未知或缺失的类型回退到 other，避免列表出现裂图空白
+const covers = ['camp', 'trip', 'party', 'school', 'other']
 const presentPlan = (p) => {
   const count = p.tasks.length,
     done = p.tasks.filter((t) => t.done).length
@@ -308,7 +310,7 @@ const presentPlan = (p) => {
     preparation: preparation(p.tasks, p.day),
     unclaimed: p.tasks.filter((t) => !t.done && t.owner === -1).length,
     host: name(p.owner),
-    cover: '/assets/' + p.kind + '.png',
+    cover: '/assets/' + (covers.includes(p.kind) ? p.kind : 'other') + '.png',
     note: p.note,
     members: p.members.map(person),
     done,
@@ -326,6 +328,7 @@ function presentTask(p, t) {
     id: t.id,
     title: t.title,
     plan: p.title,
+    day: t.day,
     owner: t.owner,
     who: name(t.owner),
     avatar: t.owner !== -1 ? avatar(t.owner) : '',

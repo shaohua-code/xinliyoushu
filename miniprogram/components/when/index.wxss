@@ -1,32 +1,57 @@
 .when-control {
   --td-cell-horizontal-padding: 0;
   --td-cell-vertical-padding: 14px;
-  --td-cell-title-color: #36404D;
-  --td-cell-note-color: #67717E;
-  --td-cell-note-font-size: 13px;
-  --td-cell-title-font: 400 13px/20px var(--font, sans-serif);
+  --td-cell-title-color: var(--muted);
+  --td-cell-note-color: var(--ink);
+  --td-cell-note-font-size: var(--text-small);
+  --td-cell-title-font: 400 var(--text-body)/var(--leading-body) var(--font, sans-serif);
 }
+/* 日期与时间值：主色加粗、等宽数字，与详情页信息值一致。 */
+.when-val { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .date-trigger {
   display: flex;
   align-items: center;
   gap: 5px;
   min-height: 44px;
   color: var(--note);
-  font-size: 13px;
-  line-height: 21px;
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
 }
 .when-layer {
-  --td-picker-title-font: 600 14px/22px var(--font, sans-serif);
-  --td-picker-button-font: 400 13px/20px var(--font, sans-serif);
-  --td-picker-item-font-size: 14px;
-  --td-button-medium-font: 500 13px/20px var(--font, sans-serif);
-  --td-brand-color: var(--c, #227567);
-  --td-picker-confirm-color: var(--c, #227567);
-  --td-picker-title-color: #36404D;
+  --td-picker-title-font: 600 var(--text-body)/var(--leading-body) var(--font, sans-serif);
+  --td-picker-button-font: 400 var(--text-small)/var(--leading-small) var(--font, sans-serif);
+  --td-picker-item-font-size: var(--text-body);
+  --td-button-medium-font: 500 var(--text-small)/var(--leading-small) var(--font, sans-serif);
+  --td-brand-color: var(--c);
+  --td-picker-confirm-color: var(--c);
+  --td-picker-title-color: var(--ink);
   --td-picker-border-radius: 20px;
   --td-popup-border-radius: 20px;
-  --td-picker-indicator-bg-color: #F7F8FA;
+  --td-picker-indicator-bg-color: var(--canvas);
   --td-picker-indicator-border-radius: 10px;
+  /* 日历面板：选中态、标题、星期头、切换箭头全部随主题与文字变量 */
+  /* root-portal 内拿不到 --s，选中底必须用 --c，文字用白色避免同色相融 */
+  --td-calendar-active-color: var(--c);
+  --td-calendar-selected-color: #ffffff;
+  --td-calendar-selected-border-radius: 16rpx;
+  --td-calendar-title-color: var(--ink);
+  --td-calendar-title-font: 600 var(--text-section)/var(--leading-section) var(--font, sans-serif);
+  --td-calendar-days-color: var(--muted);
+  --td-calendar-item-suffix-color: var(--muted);
+  --td-calendar-switch-mode-icon-color: var(--muted);
+  --td-calendar-radius: 20px;
+  /* 日期数字：15px 中等字重，替代默认 16px 粗体 */
+  --td-font-title-medium: 500 30rpx/44rpx var(--font, sans-serif);
+  /* 收紧日历标题、月份行与关闭按钮的内边距 */
+  --td-spacer-2: 24rpx;
+  /* 收紧日期行距 */
+  --td-spacer: 8rpx;
+  /* 日历确认按钮：主题色胶囊，替代默认大宽块 */
+  --td-button-primary-bg-color: var(--c);
+  --td-button-primary-border-color: var(--c);
+  --td-button-primary-active-bg-color: var(--pressed);
+  --td-button-primary-active-border-color: var(--pressed);
+  --td-button-border-radius: 999rpx;
+  --td-button-medium-height: 40px;
 }
-.when-clear { padding: 8px 16px; border-top: 1rpx solid #ECF0F3; }
-.when-clock { border: 1rpx solid #ECF0F3; border-radius: 10px; overflow: hidden; }
+.when-clear { padding: var(--space-2) var(--space-4); border-top: 1rpx solid var(--line); }

@@ -1,0 +1,18 @@
+<view class="empty">
+  <!-- 统一插画：主题色圆底 + 倾斜便签 + 点缀，全场景共用同一图形 -->
+  <view class="empty-figure" aria-hidden="{{true}}">
+    <view class="empty-sheet">
+      <view class="empty-line w1"/>
+      <view class="empty-line w2"/>
+      <view class="empty-line w3 accent"/>
+    </view>
+    <view class="empty-dot"/>
+    <view class="empty-ring"/>
+  </view>
+  <view class="empty-title">{{title}}</view>
+  <view wx:if="{{desc}}" class="empty-desc">{{desc}}</view>
+  <!-- 内置操作按钮：与全站胶囊按钮同一套视觉 -->
+  <view wx:if="{{action}}" class="empty-action" hover-class="empty-pressed" bindtap="onAction" aria-role="button" aria-label="{{action}}">{{action}}</view>
+  <!-- 操作按钮等额外内容通过 slot 传入 -->
+  <slot/>
+</view>

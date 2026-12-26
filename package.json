@@ -13,6 +13,7 @@
     "express": "^5.1.0",
     "pg": "^8.16.3",
     "tdesign-miniprogram": "1.18.1",
+    "tencentcloud-sdk-nodejs-asr": "4.1.365",
     "undici": "^7.30.5"
   }
 }

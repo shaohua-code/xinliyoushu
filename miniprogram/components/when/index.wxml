@@ -1,17 +1,9 @@
 <view class="when-control">
-  <view wx:if="{{compact}}" class="date-trigger" bindtap="open" aria-role="button" aria-label="{{label + displayText}}" hover-class="tap">
+  <view wx:if="{{customTrigger}}" bindtap="open" aria-role="button" aria-label="{{label + displayText}}" hover-class="tap"><slot/></view>
+  <view wx:elif="{{compact}}" class="date-trigger" bindtap="open" aria-role="button" aria-label="{{label + displayText}}" hover-class="tap">
     <t-icon name="{{mode === 'time' ? 'time' : 'calendar'}}" size="17px"/>{{displayText}}<t-icon name="chevron-down" size="15px"/>
   </view>
-  <t-cell wx:else title="{{label || (mode === 'time' ? '时间' : '日期')}}" note="{{displayText}}" hover arrow bind:click="open"/>
-  <view wx:if="{{clockVisible}}" class="when-layer when-clock" style="{{accent ? '--c:' + accent : ''}}">
-    <t-picker use-popup="{{false}}" title="设置时间" value="{{clockValue}}" visible-item-count="{{3}}" cancel-btn="取消" confirm-btn="确定" bind:confirm="confirmClock" bind:cancel="closeClock">
-      <t-picker-item options="{{hours}}"/>
-      <t-picker-item options="{{minutes}}"/>
-      <view slot="footer" class="when-clear">
-        <t-button custom-style="width:100%;margin:0" block theme="primary" size="small" variant="text" bind:tap="clearClock">设为全天</t-button>
-      </view>
-    </t-picker>
-  </view>
+  <t-cell wx:else title="{{label || (mode === 'time' ? '时间' : '日期')}}" hover arrow bind:click="open"><text slot="note" class="when-val">{{displayText}}</text></t-cell>
 </view>
 <root-portal wx:if="{{mounted || calMounted}}">
   <view class="when-layer" style="{{accent ? '--c:' + accent : ''}}">
@@ -30,7 +22,7 @@
       wx:if="{{calMounted}}"
       visible="{{calVisible}}" title="{{label || '选择日期'}}" type="single"
       use-popup switch-mode="month" min-date="{{calMin}}" max-date="{{calMax}}"
-      value="{{calValue}}" allow-same-day="{{true}}"
+      value="{{calValue}}" allow-same-day="{{true}}" confirm-btn="{{null}}"
       bind:change="calendarChange" bind:close="calendarClose"/>
   </view>
 </root-portal>

@@ -5,9 +5,12 @@ module.exports = {
   newTask() {
     if (this.data.writing) return
     const locked = this.data.p
-    const options = locked ? [] : d.plans().filter((p) => !p.private).map((p) => ({
-      id: p.id, title: p.title, date: d.dateLabel(p.day), shared: p.members.length > 1,
-    }))
+    // 只能加入未完成的计划：全部勾选完成的计划不再出现在选择列表
+    const options = locked ? [] : d.plans()
+      .filter((p) => !p.private && !(p.tasks.length && p.tasks.every((t) => t.done)))
+      .map((p) => ({
+        id: p.id, title: p.title, date: d.dateLabel(p.day), shared: p.members.length > 1,
+      }))
     this.setData({
       quick: {
         title: '', day: locked ? locked.iso : this.data.date, time: '', steps: '', note: '',
@@ -30,7 +33,10 @@ module.exports = {
   },
   selectPlan() {
     if (wx.hideKeyboard) wx.hideKeyboard()
-    this.setData({ 'quick.choosing': !this.data.quick.choosing })
+    this.setData({ 'quick.choosing': true })
+  },
+  closePlanPicker() {
+    if (this.data.quick && this.data.quick.choosing) this.setData({ 'quick.choosing': false })
   },
   choosePlan(e) {
     const plan = this.data.quick.options.find((p) => p.id === e.currentTarget.dataset.id)

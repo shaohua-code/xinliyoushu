@@ -3,7 +3,6 @@ const day = (d) => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].jo
 const validDay = (s) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) && day(new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8), 12)) === s
 const validTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
-const clockOptions = (count, unit) => Array.from({ length: count }, (_, i) => ({ label: pad(i) + ' ' + unit, value: pad(i) }))
 function textDay(s) {
   const now = new Date(),
     d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8), 12)
@@ -25,7 +24,7 @@ Component({
     label: { type: String, value: '' },
     placeholder: { type: String, value: '' },
     compact: { type: Boolean, value: false },
-    inlineTime: { type: Boolean, value: false },
+    customTrigger: { type: Boolean, value: false },
     accent: { type: String, value: '' },
     // 日历面板模式（日期场景推荐），关闭时走滚轮选择
     calendar: { type: Boolean, value: false },
@@ -39,7 +38,6 @@ Component({
     calMin: 0,
     calMax: 0,
     calValue: 0,
-    clockVisible: false,
     popupProps: { zIndex: 13501, overlayProps: { zIndex: 13500 } },
   },
   observers: {
@@ -65,16 +63,6 @@ Component({
       const { mode, value, start, end, calendar } = this.data
       if (calendar && mode !== 'time') return this.openCalendar(value, start, end)
       const time = mode === 'time'
-      if (time && this.data.inlineTime) {
-        if (this.data.clockVisible) return this.closeClock()
-        if (typeof wx !== 'undefined' && wx.hideKeyboard) wx.hideKeyboard()
-        return this.setData({
-          clockVisible: true,
-          clockValue: (validTime(value) ? value : '09:00').split(':'),
-          hours: clockOptions(24, '时'),
-          minutes: clockOptions(60, '分'),
-        })
-      }
       const today = day(new Date())
       // Use a full fixed day for the time-only wheel, so every minute is available.
       const min = time ? '2000-01-01 00:00:00' : validDay(start) ? start : '1900-01-01'
@@ -150,20 +138,6 @@ Component({
     clearTime() {
       if (!this.data.visible || this.data.mode !== 'time') return
       this.hide()
-      this.triggerEvent('change', { value: '' })
-    },
-    closeClock() {
-      this.setData({ clockVisible: false })
-    },
-    confirmClock(e) {
-      const value = e.detail.value.join(':')
-      if (!this.data.clockVisible || !validTime(value)) return
-      this.closeClock()
-      this.triggerEvent('change', { value })
-    },
-    clearClock() {
-      if (!this.data.clockVisible) return
-      this.closeClock()
       this.triggerEvent('change', { value: '' })
     },
   },

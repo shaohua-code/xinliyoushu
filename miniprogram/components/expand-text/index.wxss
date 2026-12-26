@@ -1,0 +1,27 @@
+.expand-wrap { position: relative; min-width: 0; overflow: hidden; }
+.expand-content {
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.expand-measure { position: absolute; top: 0; right: 0; left: 0; visibility: hidden; pointer-events: none; }
+.expand-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 32px;
+  color: var(--expand-action-color, var(--c, #72559F));
+  font-size: var(--text-small, 13px);
+  line-height: var(--leading-small, 18px);
+  font-weight: 500;
+}
+.expand-arrow { display: flex; align-items: center; }
+.expand-pressed { opacity: .68; }

@@ -1,0 +1,12 @@
+<view class="expand-wrap">
+  <view class="expand-content {{expanded ? '' : 'is-clamped'}}">{{text}}</view>
+  <block wx:if="{{measuring}}">
+    <view id="measure-full" class="expand-content expand-measure" aria-hidden="{{true}}">{{text}}</view>
+    <view id="measure-clamped" class="expand-content expand-measure is-clamped" aria-hidden="{{true}}">{{text}}</view>
+  </block>
+</view>
+<view wx:if="{{hasOverflow}}" class="expand-toggle" catchtap="toggle" hover-class="expand-pressed" aria-role="button" aria-expanded="{{expanded}}" aria-label="{{expanded ? '收起全文' : '展开全文'}}">
+  <text>{{expanded ? '收起' : '展开'}}</text>
+  <!-- 图标包进固定高度容器，与文字垂直居中对齐 -->
+  <view class="expand-arrow"><t-icon name="{{expanded ? 'chevron-up' : 'chevron-down'}}" size="14px"/></view>
+</view>

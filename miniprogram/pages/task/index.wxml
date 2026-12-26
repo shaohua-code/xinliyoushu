@@ -4,7 +4,7 @@
   <template wx:if="{{loading}}" is="skeleton" data="{{scene:isNew || editing ? 'editor' : 'task'}}"/>
   <view wx:elif="{{error}}" class="center box status">
     <view class="title">暂时无法显示待办</view>
-    <view class="sub mt">{{error}}</view>
+    <view class="sub mt ellipsis">{{error}}</view>
     <view class="mt"><t-button custom-style="width:auto;margin:0" theme="primary" size="small" bind:tap="reload">重新加载</t-button></view>
     <t-button custom-style="width:auto;margin:0" variant="text" size="small" bind:tap="back">返回</t-button>
   </view>
@@ -14,16 +14,8 @@
     <view class="box editor">
       <t-input cursor-color="{{accent}}" label="待办名称" value="{{form.title}}" placeholder="填写待办名称" data-key="title" maxlength="{{80}}" bind:change="input"/>
       <xl-when accent="{{accent}}" label="截止日期" calendar value="{{form.day}}" data-key="day" bind:change="input"/>
-      <xl-when accent="{{accent}}" mode="time" inline-time label="时间（时:分）" value="{{form.time}}" data-key="time" bind:change="input"/>
-      <block wx:if="{{owners.length}}">
-        <t-cell title="负责人" note="{{ownerLabel}}" arrow bind:click="toggleOwner"/>
-        <view wx:if="{{choosingOwner}}">
-          <view wx:for="{{owners}}" wx:key="id" class="between item owner-option {{form.owner===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="chooseOwner" hover-class="tap" aria-role="radio" aria-checked="{{form.owner===item.id}}">
-            <text>{{item.name}}</text><t-icon wx:if="{{form.owner===item.id}}" name="check" size="16px" color="{{accent}}"/>
-          </view>
-          <view wx:if="{{owners.length===2}}" class="sub owner-hint">伙伴加入计划后，可在这里分配给对方。</view>
-        </view>
-      </block>
+      <xl-when accent="{{accent}}" mode="time" label="时间（时:分）" value="{{form.time}}" data-key="time" bind:change="input"/>
+      <t-cell wx:if="{{owners.length}}" title="负责人" note="{{ownerLabel}}" arrow bind:click="openOwner"/>
       <t-checkbox wx:elif="{{isNew && shared}}" checked="{{form.open}}" label="留给伙伴认领" bind:change="unowned" borderless/>
     </view>
     <view class="box instructions">
@@ -36,31 +28,85 @@
       <view class="action"><t-button custom-style="width:100%;margin:0" block disabled="{{busy}}" bind:tap="cancel">取消</t-button></view>
       <view class="action"><t-button custom-style="width:100%;margin:0" block theme="primary" loading="{{busy}}" bind:tap="save">{{changed?'核对详情':'保存待办'}}</t-button></view>
     </view>
+    <!-- 负责人选择：与转办弹层同款底部弹层，头像 + 名称，点选即完成 -->
+    <t-popup visible="{{choosingOwner}}" placement="bottom" bind:visible-change="hideOwner" close-btn>
+      <view class="popup">
+        <view class="title">选择负责人</view>
+        <view wx:for="{{owners}}" wx:key="id" class="row owner-option {{form.owner===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="chooseOwner" hover-class="tap" aria-role="radio" aria-checked="{{form.owner===item.id}}">
+          <t-avatar image="{{portraits['u'+item.id]||''}}" icon="{{item.id===-1?'user-add':'user'}}" size="32px"/>
+          <text class="indent grow ellipsis">{{item.name}}</text>
+          <t-icon wx:if="{{form.owner===item.id}}" name="check" size="18px" color="{{accent}}"/>
+        </view>
+        <view wx:if="{{owners.length===2}}" class="sub owner-hint">伙伴加入计划后，可在这里分配给对方。</view>
+      </view>
+    </t-popup>
   </block>
   <block wx:elif="{{row}}">
     <view class="box">
-      <view class="between"><text class="sub grow ellipsis">{{personal?'待办':planName}}</text><text class="tag indent">{{row.done?'已完成':row.waiting?'转办中':shared && row.owner===-1?'待认领':'进行中'}}</text></view>
-      <view class="focus-title mt">{{row.title}}</view>
-      <t-cell title="截止时间" note="{{row.due}}"/>
-      <t-cell wx:if="{{shared}}" title="负责人" bordered="{{false}}">
-        <view slot="note" class="row byline"><t-avatar wx:if="{{row.owner!==-1}}" size="24px" image="{{row.avatar||''}}" icon="user"/><text class="indent ellipsis grow">{{row.who}}</text></view>
-      </t-cell>
-      <t-cell wx:if="{{owners.length}}" title="分配负责人" arrow bind:click="assign"/>
+      <view class="between">
+        <text class="sub grow ellipsis">{{personal?'待办':planName}}</text>
+        <view class="tag detail-tag {{row.done?'dot-done':row.waiting?'dot-warn':shared && row.owner===-1?'dot-idle':'dot-live'}}"><view class="tag-dot"/>{{row.done?'已完成':row.waiting?'转办中':shared && row.owner===-1?'待认领':'进行中'}}</view>
+        <!-- 编辑与删除：行尾图标入口，删除有二次确认 -->
+        <view wx:if="{{row.can}}" class="detail-acts">
+          <view class="detail-act" hover-class="tap" bindtap="edit" aria-role="button" aria-label="编辑待办"><t-icon name="edit" size="18px"/></view>
+          <view class="detail-act" hover-class="tap" bindtap="remove" aria-role="button" aria-label="删除待办"><t-icon name="delete" size="18px"/></view>
+        </view>
+      </view>
+      <view class="focus-title mt"><xl-expand-text text="{{row.title}}"/></view>
+      <view class="meta">
+        <!-- 截止时间：可编辑时点击直接弹日历改日期，无需进入编辑页 -->
+        <xl-when wx:if="{{row.can}}" custom-trigger calendar value="{{row.day}}" accent="{{accent}}" bind:change="changeDay">
+          <view class="meta-row" hover-class="tap" aria-role="button" aria-label="修改截止时间">
+            <view class="meta-icon"><t-icon name="calendar" size="16px"/></view>
+            <text class="meta-label">截止时间</text>
+            <view class="meta-body">
+              <text class="meta-val">{{row.due}}</text>
+              <text wx:if="{{dueHint}}" class="due-hint {{dueTone}}">{{dueHint}}</text>
+            </view>
+          </view>
+        </xl-when>
+        <view wx:else class="meta-row">
+          <view class="meta-icon"><t-icon name="calendar" size="16px"/></view>
+          <text class="meta-label">截止时间</text>
+          <view class="meta-body">
+            <text class="meta-val">{{row.due}}</text>
+            <text wx:if="{{dueHint}}" class="due-hint {{dueTone}}">{{dueHint}}</text>
+          </view>
+        </view>
+        <!-- 负责人：点击整行直接弹层改 -->
+        <view wx:if="{{shared}}" class="meta-row" hover-class="{{row.can && owners.length ? 'tap' : ''}}" bindtap="openAssign" aria-role="button" aria-label="分配负责人">
+          <view class="meta-icon"><t-icon name="user" size="16px"/></view>
+          <text class="meta-label">负责人</text>
+          <view class="meta-body">
+            <view class="row byline">
+              <t-avatar wx:if="{{row.owner!==-1}}" size="24px" image="{{row.avatar||''}}" icon="user"/>
+              <text class="indent ellipsis meta-val">{{row.who}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
       <view wx:if="{{row.waiting}}" class="note">
-        {{row.from}} 想请{{row.receiver?'你':row.recipient}}接手。
+        <xl-expand-text text="{{row.from + ' 想请' + (row.receiver?'你':row.recipient) + '接手。'}}"/>
         <text wx:if="{{row.can}}" class="link" bindtap="revoke">撤回转办</text>
         <view class="sub tight">确认前由原负责人跟进。</view>
       </view>
     </view>
     <view wx:if="{{row.steps.length || row.note}}" class="box">
-      <view wx:if="{{row.steps.length}}" class="between"><text class="title">执行步骤</text><text class="sub">{{row.checked}}/{{row.steps.length}} 步</text></view>
-      <t-checkbox wx:for="{{row.steps}}" wx:key="index" label="{{item.text}}" max-label-row="{{10}}" checked="{{item.done}}" disabled="{{!row.can||row.done||busy}}" bind:change="step" data-i="{{index}}"/>
-      <view wx:if="{{row.note}}" class="memo {{row.steps.length?'note':''}}">{{row.note}}</view>
+      <block wx:if="{{row.steps.length}}">
+        <view class="between">
+          <text class="title">执行步骤</text>
+          <text class="sub step-count">{{row.checked}}/{{row.steps.length}} 步</text>
+        </view>
+        <view class="track step-track"><view class="fill step-fill {{row.checked===row.steps.length?'complete':''}}" style="width:{{stepPercent}}%"/></view>
+      </block>
+      <view wx:for="{{row.steps}}" wx:key="index" class="task-step-row">
+        <view class="task-step-check" aria-label="{{item.text}}"><t-checkbox block borderless checked="{{item.done}}" disabled="{{!row.can||row.done||busy}}" bind:change="step" data-i="{{index}}"/></view>
+        <view class="grow task-step-text"><xl-expand-text text="{{item.text}}"/></view>
+      </view>
+      <view wx:if="{{row.note}}" class="memo note {{row.steps.length?'':'note-first'}}"><xl-expand-text text="{{row.note}}"/></view>
     </view>
-    <view class="between" wx:if="{{row.can}}">
-      <t-button custom-style="width:auto;margin:0" variant="text" disabled="{{busy}}" bind:tap="edit">编辑待办</t-button>
-      <t-button custom-style="width:auto;margin:0" variant="text" theme="danger" disabled="{{busy}}" bind:tap="remove">删除待办</t-button>
-    </view>
+    <!-- 编辑与删除已上移至顶部图标入口 -->
+
     <view class="actions" wx:if="{{row.receiver}}">
       <view class="action"><t-button custom-style="width:100%;margin:0" bind:tap="reply" block disabled="{{busy}}">婉拒</t-button></view>
       <view class="action"><t-button custom-style="width:100%;margin:0" block theme="primary" data-answer="yes" disabled="{{busy}}" bind:tap="reply">确认接手</t-button></view>
@@ -82,6 +128,18 @@
           <text class="indent grow ellipsis">{{item.name}}</text>
           <t-button custom-style="width:auto;margin:0" theme="primary" size="small" disabled="{{busy}}" data-id="{{item.id}}" bind:tap="transfer">邀请接手</t-button>
         </view>
+      </view>
+    </t-popup>
+    <!-- 责任分配：详情页直接选择，选完即保存，无需进入编辑 -->
+    <t-popup visible="{{pickingOwner}}" placement="bottom" bind:visible-change="hidePicking" close-btn>
+      <view class="popup">
+        <view class="title">分配负责人</view>
+        <view wx:for="{{owners}}" wx:key="id" class="row owner-option {{row.owner===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="chooseAssign" hover-class="tap" aria-role="radio" aria-checked="{{row.owner===item.id}}">
+          <t-avatar image="{{portraits['u'+item.id]||''}}" icon="{{item.id===-1?'user-add':'user'}}" size="32px"/>
+          <text class="indent grow ellipsis">{{item.name}}</text>
+          <t-icon wx:if="{{row.owner===item.id}}" name="check" size="18px" color="{{accent}}"/>
+        </view>
+        <view wx:if="{{owners.length===2}}" class="sub owner-hint">伙伴加入计划后，可在这里分配给对方。</view>
       </view>
     </t-popup>
   </block>

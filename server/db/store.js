@@ -162,6 +162,12 @@ function createStore(pool) {
         return true
       })
     },
+
+    // 删除整个计划：成员、待办、邀请三张子表依赖外键级联清理
+    async remove(id) {
+      const result = await pool.query('DELETE FROM xl_plans WHERE id = $1', [id])
+      return result.rowCount === 1
+    },
   }
 }
 

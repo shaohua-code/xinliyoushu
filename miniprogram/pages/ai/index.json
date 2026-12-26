@@ -12,6 +12,7 @@
     "t-picker": "/miniprogram_npm/tdesign-miniprogram/picker/picker",
     "t-picker-item": "/miniprogram_npm/tdesign-miniprogram/picker-item/picker-item",
     "xl-when": "/components/when/index",
+    "xl-expand-text": "/components/expand-text/index",
     "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon"
   }
 }

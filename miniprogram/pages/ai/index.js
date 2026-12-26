@@ -1,5 +1,7 @@
 const d = require('../../lib/data')
 const { dateMentions } = require('../../lib/planner')
+const voice = require('../../lib/voice')
+const maxPromptLength = 600
 const dateStamp = (day) => /^\d{4}-\d\d-\d\d$/.test(day) ? new Date(day + 'T00:00:00').getTime() : NaN
 Page({
   ...d.dialog,
@@ -8,7 +10,8 @@ Page({
     error: '',
     ...d.defaultColors,
     text: '',
-    textExpanded: false,
+    voiceAvailable: false,
+    voiceState: '',
     answer: '',
     covers: ['camp', 'trip', 'party', 'school'],
     examples: [
@@ -20,7 +23,11 @@ Page({
     draft: null,
     revision: '',
     expanded: {},
+    openSwipe: -1,
+    swipeOffset: 0,
     openSelect: '',
+    openSelectLabel: '',
+    activeOptions: [],
     customFields: {},
     showEvents: true,
     durations: Array.from({ length: 30 }, (_, i) => ({
@@ -72,9 +79,11 @@ Page({
     this.seed = ''
     this.draw()
     if (this.data.loading) this.setData({ loading: false })
+    if (!this.id) void this.checkVoice()
   },
   onHide() {
     this.visible = false
+    this.cancelVoice()
     clearInterval(this.clock)
     this.clock = null
     this.stopWatchingJobs?.()
@@ -179,20 +188,35 @@ Page({
   toggleEvents() {
     this.setData({ showEvents: !this.data.showEvents })
   },
+  // 打开某个选择字段的底部选项面板，并记录该字段的选项和标题
   toggleSelect(e) {
     const key = e.currentTarget.dataset.key
-    this.setData({ openSelect: this.data.openSelect === key ? '' : key })
+    if (this.data.openSelect === key) return this.closeSelect()
+    const field = this.data.formFields.find((f) => f.key === key)
+    wx.hideKeyboard?.()
+    this.setData({ openSelect: key, activeOptions: field?.options || [], openSelectLabel: field?.label || '选择' })
+  },
+  closeSelect() {
+    this.setData({ openSelect: '' })
+  },
+  // 点遮罩或取消关闭底部面板时统一收起所有弹层
+  onSheetVisible(e) {
+    if (e.detail.visible) return
+    this.setData({ openSelect: '', durationField: null })
   },
   customField(e) {
     const key = e.currentTarget.dataset.key
     if (!this.data.customFields[key]) this.setField(key, '')
     this.setData({ openSelect: '', ['customFields.' + key]: true })
   },
+  // 打开某个天数字段的底部滚轮面板
   openDuration(e) {
     const key = e.currentTarget.dataset.key
+    if (this.data.durationField === key) return this.closeDuration()
+    wx.hideKeyboard?.()
     this.setData({
       calendarField: null,
-      durationField: this.data.durationField === key ? null : key,
+      durationField: key,
       chosenDays: [this.data.values[key] || '1'],
     })
   },
@@ -206,10 +230,8 @@ Page({
     this.setField(key, value)
     this.closeDuration()
   },
-  toggleText() {
-    this.setData({ textExpanded: !this.data.textExpanded })
-  },
   example(e) {
+    this.cancelVoice()
     this.setData({ text: this.data.examples[e.currentTarget.dataset.i] })
     this.remember()
     wx.pageScrollTo({ scrollTop: 0, duration: 0 })
@@ -217,6 +239,90 @@ Page({
   remember() {
     d.db.inputs[d.me()] = this.data.text
     d.save()
+  },
+  async checkVoice() {
+    if (!voice.supported()) return
+    try {
+      const result = await d.call('voiceStatus')
+      if (this.visible && !this.id) this.setData({ voiceAvailable: !!result.available })
+    } catch {
+      // If the server has no speech endpoint, typing is still available.
+    }
+  },
+  async toggleVoice() {
+    if (this.voiceSession && this.data.voiceState === 'recording') {
+      this.setData({ voiceState: 'transcribing' })
+      this.voiceSession.recording.stop()
+      return
+    }
+    if (!this.visible || this.id || this.voiceSession || !this.data.voiceAvailable) return
+    if (this.data.text.trimEnd().length >= maxPromptLength)
+      return d.toast('输入已满，请先删减一些文字')
+
+    const session = {}
+    this.voiceSession = session
+    this.setData({ voiceState: 'preparing' })
+    wx.hideKeyboard?.()
+    try {
+      await voice.privacyConsent()
+    } catch {
+      if (this.voiceSession === session) {
+        this.cancelVoice()
+        d.toast('同意隐私指引后才可录音')
+      }
+      return
+    }
+    if (this.voiceSession !== session) return
+    try {
+      await voice.authorizeMicrophone()
+    } catch {
+      if (this.voiceSession === session) {
+        this.cancelVoice()
+        wx.showModal({
+          title: '需要麦克风权限',
+          content: '请在小程序设置中允许使用麦克风，也可以继续用文字输入。',
+          confirmText: '去设置',
+          success: result => { if (result.confirm) wx.openSetting() },
+        })
+      }
+      return
+    }
+    if (this.voiceSession !== session) return
+    let filePath
+    try {
+      session.recording = voice.record(() => {
+        if (this.voiceSession === session) this.setData({ voiceState: 'recording' })
+      })
+      const file = await session.recording.result
+      session.recording = null
+      filePath = file.tempFilePath
+      if (this.voiceSession !== session) return
+      if (!filePath || file.duration < 450) throw Error('录音太短，请再说一次')
+      this.setData({ voiceState: 'transcribing' })
+      const audio = await voice.readRecording(filePath)
+      if (this.voiceSession !== session) return
+      const { text } = await d.call('transcribeSpeech', { audio })
+      if (this.voiceSession !== session) return
+      if (!text) throw Error('没听清，请再说一次')
+      const prefix = this.data.text.trimEnd()
+      const combined = prefix ? prefix + '\n' + text : text
+      const clipped = combined.slice(0, maxPromptLength).replace(/[\uD800-\uDBFF]$/, '')
+      this.setData({ text: clipped })
+      this.remember()
+      if (combined.length > maxPromptLength) d.toast('已填入前 600 字，请检查')
+    } catch (error) {
+      if (this.voiceSession === session) d.toast(error.message || '语音输入失败，请重试')
+    } finally {
+      voice.removeRecording(filePath)
+      if (this.voiceSession === session) this.cancelVoice()
+    }
+  },
+  cancelVoice() {
+    const session = this.voiceSession
+    if (!session) return
+    this.voiceSession = null
+    session.recording?.cancel()
+    this.setData({ voiceState: '' })
   },
   input(e) {
     const k = e.currentTarget.dataset.key,
@@ -264,9 +370,9 @@ Page({
     this.draw()
   },
   start() {
-    if (this.id) return
+    if (this.id || this.voiceSession) return
     const text = this.data.text.trim()
-    if (!text || text.length > 600) return d.toast('请输入 1 至 600 字的描述')
+    if (!text || text.length > maxPromptLength) return d.toast('请输入 1 至 600 字的描述')
     const { job, done } = d.addConversation(text)
     this.id = job.id
     this.draw()
@@ -322,6 +428,7 @@ Page({
       this.setData({ job: null, draft: null, text: job.text, openingDraft: false })
       this.draw()
       this.remember()
+      if (!this.data.voiceAvailable) void this.checkVoice()
       wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     })
   },
@@ -345,6 +452,7 @@ Page({
     this.draw()
   },
   edit(e) {
+    this.closeDraftSwipe()
     const index = +e.currentTarget.dataset.i,
       t = d.getJob(this.id).rows[index]
     this.setData({
@@ -392,9 +500,56 @@ Page({
     d.ask(this, '调整安排？', '确认后将重新生成待办，替换现有草稿。', '调整', () => this.adjust())
   },
   toggleRow(e) {
-    // 展开或收起一行待办的步骤和备注
+    // 展开或收起一行待办的步骤和备注；滑开的行先收回
+    if (this.data.openSwipe !== -1) return this.closeDraftSwipe()
     const i = e.currentTarget.dataset.i
     this.setData({ ['expanded.' + i]: !this.data.expanded[i] })
+  },
+  // 草稿待办左滑手势：露出编辑 / 删除按钮
+  draftSwipeStart(e) {
+    const i = +e.currentTarget.dataset.i
+    const touch = e.touches?.[0]
+    if (!touch || Number.isNaN(i)) return
+    if (this.data.openSwipe !== i && this.data.openSwipe !== -1) this.setData({ openSwipe: -1, swipeOffset: 0 })
+    this.rowTouch = { i, startX: touch.pageX, startY: touch.pageY, initial: this.data.openSwipe === i ? -132 : 0, axis: '' }
+  },
+  draftSwipeMove(e) {
+    const cur = this.rowTouch
+    const touch = e.touches?.[0]
+    if (!cur || !touch || +e.currentTarget.dataset.i !== cur.i) return
+    const dx = touch.pageX - cur.startX
+    const dy = touch.pageY - cur.startY
+    if (!cur.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8)
+      cur.axis = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'x' : 'y'
+    if (cur.axis !== 'x') return
+    const offset = Math.max(-132, Math.min(0, cur.initial + dx))
+    this.setData({ openSwipe: cur.i, swipeOffset: offset })
+  },
+  draftSwipeEnd() {
+    const cur = this.rowTouch
+    if (!cur) return
+    this.rowTouch = null
+    if (cur.axis !== 'x') return
+    // 滑过一半吸附展开，否则收回
+    if (this.data.swipeOffset < -66) this.setData({ swipeOffset: -132 })
+    else this.setData({ openSwipe: -1, swipeOffset: 0 })
+  },
+  closeDraftSwipe() {
+    this.rowTouch = null
+    if (this.data.openSwipe !== -1) this.setData({ openSwipe: -1, swipeOffset: 0 })
+  },
+  removeTask(e) {
+    const i = +e.currentTarget.dataset.i
+    const j = d.getJob(this.id)
+    const t = j?.rows?.[i]
+    this.closeDraftSwipe()
+    if (!t) return
+    d.ask(this, '删除这条待办？', '「' + (t.title || '').slice(0, 20) + '」将从草稿中移除。', '删除', () => {
+      j.rows.splice(i, 1)
+      d.save()
+      this.setData({ expanded: {} })
+      this.draw()
+    })
   },
   requestRevision() {
     // 把修改意见交给 AI，在当前草稿的基础上重新生成

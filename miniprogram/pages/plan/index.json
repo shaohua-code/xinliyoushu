@@ -8,6 +8,8 @@
     "t-popup": "/miniprogram_npm/tdesign-miniprogram/popup/popup",
     "t-avatar-group": "/miniprogram_npm/tdesign-miniprogram/avatar-group/avatar-group",
     "xl-when": "/components/when/index",
+    "xl-empty": "/components/empty/index",
+    "xl-expand-text": "/components/expand-text/index",
     "t-loading": "/miniprogram_npm/tdesign-miniprogram/loading/loading",
     "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon",
     "t-input": "/miniprogram_npm/tdesign-miniprogram/input/input",

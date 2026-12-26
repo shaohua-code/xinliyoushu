@@ -5,6 +5,7 @@
     "t-dialog": "/miniprogram_npm/tdesign-miniprogram/dialog/dialog",
     "t-avatar": "/miniprogram_npm/tdesign-miniprogram/avatar/avatar",
     "t-button": "/miniprogram_npm/tdesign-miniprogram/button/button",
-    "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon"
+    "t-icon": "/miniprogram_npm/tdesign-miniprogram/icon/icon",
+    "xl-expand-text": "/components/expand-text/index"
   }
 }
