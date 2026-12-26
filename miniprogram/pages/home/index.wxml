@@ -47,7 +47,7 @@
             </view>
           </view>
         </view>
-        <template is="taskList" data="{{rows,remaining:leftCount,expanded,writing,me,daily:true}}"/>
+        <template is="taskList" data="{{rows,remaining:leftCount,expanded,writing,me,daily:true,rowSwipeId,rowSwipeOffset}}"/>
       </block>
       <!-- 空状态：统一使用 xl-empty 组件，添加入口内置 -->
       <xl-empty wx:else title="{{date===today?'今天还没有待办':'这天还没有待办'}}" desc="记下第一件小事，一天就有章法" action="添加待办" bind:action="newTask"/>

@@ -6,6 +6,8 @@ module.exports = {
     const id = e.currentTarget.dataset.id
     const touch = e.touches?.[0]
     if (!touch || !id) return
+    // 已完成的待办不开放左滑操作（删除仅面向未完成），保持行静止
+    if (e.currentTarget.dataset.done) return
     if (this.data.rowSwipeId !== id && this.data.rowSwipeId) this.setData({ rowSwipeId: '', rowSwipeOffset: 0 })
     this.rowTouch = { id, startX: touch.pageX, startY: touch.pageY, initial: this.data.rowSwipeId === id ? -132 : 0, axis: '' }
   },
@@ -43,7 +45,8 @@ module.exports = {
     this.closeRowSwipe()
     const id = e.currentTarget.dataset.id
     const { p, t } = d.locate(id)
-    if (!p || !t || !d.editable(p, t)) return
+    // 双保险：只允许删除未完成的待办，已完成条目请到详情页处理
+    if (!p || !t || t.done || !d.editable(p, t)) return
     d.ask(this, '删除待办？', '「' + t.title + '」和它的步骤将一起移除。', '删除', async () => {
       try {
         await d.mutate('removeTask', { planId: p.id, taskId: id, rev: p.rev })

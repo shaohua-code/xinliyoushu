@@ -60,7 +60,7 @@
     </view>
     <!-- 空状态：统一使用 xl-empty 组件，添加入口内置其中 -->
     <xl-empty wx:if="{{!p.count}}" title="还没有待办" desc="安排第一件准备事项" action="添加待办" bind:action="newTask"/>
-    <template wx:if="{{p.count}}" is="taskList" data="{{rows,remaining:p.count-p.done,expanded,writing,me,daily:false,addAtTop:true}}"/>
+    <template wx:if="{{p.count}}" is="taskList" data="{{rows,remaining:p.count-p.done,expanded,writing,me,daily:false,addAtTop:true,rowSwipeId,rowSwipeOffset}}"/>
     <template is="quickTask" data="{{quick,writing,accent}}"/>
     <t-popup visible="{{popup}}" bind:visible-change="hide" placement="bottom" close-btn>
       <view class="popup">

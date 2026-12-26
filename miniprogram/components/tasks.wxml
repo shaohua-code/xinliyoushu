@@ -17,14 +17,14 @@
       <template wx:if="{{index === remaining && !daily}}" is="taskTools" data="{{doneCount:rows.length-remaining,expanded,daily,addAtTop}}"/>
       <view wx:if="{{item.section}}" class="between task-section"><text class="bold">{{item.section}}</text><text class="sub">{{item.sectionDate}}</text></view>
       <!-- 首页(daily)已完成条目平铺展示保持页面饱满；计划页仍按折叠开关收起 -->
-      <!-- 左滑动作层：编辑 / 删除图标按钮（仅可编辑的待办展示） -->
+      <!-- 左滑动作层：仅未完成且可编辑的待办露出编辑/删除按钮，已完成行保持安静 -->
       <view wx:if="{{daily || !item.done || expanded}}" class="task-swipe">
-        <view wx:if="{{item.can}}" class="task-actions">
+        <view wx:if="{{item.can && !item.done}}" class="task-actions">
           <view class="task-action" data-id="{{item.id}}" catchtap="editRow" aria-role="button" aria-label="编辑待办"><t-icon name="edit" size="20px"/></view>
           <view class="task-action is-danger" data-id="{{item.id}}" catchtap="removeRow" aria-role="button" aria-label="删除待办"><t-icon name="delete" size="20px"/></view>
         </view>
-        <!-- 静止时不输出 transform，避免真机圆角裁剪合成层留下轮廓残影 -->
-        <view class="task-row task-swipe-main" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
+        <!-- 静止时不输出 transform，避免真机圆角裁剪合成层留下轮廓残影；data-done 供手势拦截已完成行 -->
+        <view class="task-row task-swipe-main" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" data-done="{{item.done}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
           <view class="task-check" aria-label="{{item.title}}">
             <t-checkbox checked="{{item.done}}" disabled="{{!item.can || writing}}" borderless data-id="{{item.id}}" bind:change="check"/>
           </view>
