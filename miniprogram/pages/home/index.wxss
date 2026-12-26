@@ -184,7 +184,8 @@
 .draft-state.ready { color: var(--c); }
 .draft-state.error { color: var(--danger); }
 .draft-swipe + .draft-swipe { border-top: 1rpx solid var(--line); }
-.draft-delete { position: absolute; top: 0; right: 0; bottom: 0; width: 84px; display: flex; align-items: center; justify-content: center; color: var(--danger); background: var(--danger-fill); font-size: var(--text-small); }
+/* 宽度 = -84px 手势行程 + 4px 重叠，接缝始终藏在草稿行下方 */
+.draft-delete { position: absolute; top: 0; right: 0; bottom: 0; width: 88px; display: flex; align-items: center; justify-content: center; color: var(--danger); background: var(--danger-fill); font-size: var(--text-small); }
 .plan-title { font-size: var(--text-body); line-height: var(--leading-body); font-weight: 500; }
 /* 计划卡底部：进度条占满剩余宽度，数字比例紧跟其后，成员靠右 */
 .progress-line { margin-top: 14px; gap: 10px; }

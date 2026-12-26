@@ -19,7 +19,8 @@
       <!-- 首页(daily)已完成条目平铺展示保持页面饱满；计划页仍按折叠开关收起 -->
       <!-- 左滑动作层：仅未完成且可编辑的待办露出编辑/删除按钮，已完成行保持安静 -->
       <view wx:if="{{daily || !item.done || expanded}}" class="task-swipe">
-        <view wx:if="{{item.can && !item.done}}" class="task-actions">
+        <!-- 左滑动作层：仅滑动该行时渲染，静止时行下没有任何隐藏元素 -->
+        <view wx:if="{{item.can && !item.done && rowSwipeId===item.id}}" class="task-actions">
           <view class="task-action" data-id="{{item.id}}" catchtap="editRow" aria-role="button" aria-label="编辑待办"><t-icon name="edit" size="20px"/></view>
           <view class="task-action is-danger" data-id="{{item.id}}" catchtap="removeRow" aria-role="button" aria-label="删除待办"><t-icon name="delete" size="20px"/></view>
         </view>

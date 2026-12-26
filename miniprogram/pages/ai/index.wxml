@@ -171,8 +171,8 @@
       <block wx:for="{{job.rows}}" wx:key="id">
       <view wx:if="{{item.group}}" class="day-heading">{{item.group}}</view>
       <view class="draft-swipe">
-        <!-- 左滑动作层：编辑 / 删除图标按钮 -->
-        <view class="draft-actions">
+        <!-- 左滑动作层：仅滑动该行时渲染，静止时行下没有任何隐藏元素 -->
+        <view wx:if="{{openSwipe===index}}" class="draft-actions">
           <view class="draft-action" data-i="{{index}}" catchtap="edit" aria-role="button" aria-label="编辑这条待办"><t-icon name="edit" size="20px"/></view>
           <view class="draft-action is-danger" data-i="{{index}}" catchtap="removeTask" aria-role="button" aria-label="删除这条待办"><t-icon name="delete" size="20px"/></view>
         </view>

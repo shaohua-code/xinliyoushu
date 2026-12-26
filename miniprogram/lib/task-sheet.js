@@ -53,12 +53,13 @@ module.exports = {
       } else {
         const { t } = d.locate(s.taskId)
         // 换人复用 editTask：携带现有内容仅变更负责人，服务端校验发起人权限
+        // 服务端 steps 只接受字符串数组，完成状态由服务端按步骤原文匹配保留
         const task = {
           title: t.title,
           day: t.day,
           time: t.time,
           note: t.note,
-          steps: t.steps.map((x) => ({ text: x.text, done: x.done })),
+          steps: t.steps.map((x) => x.text),
           owner: id,
         }
         await d.mutate('editTask', { planId: s.planId, taskId: s.taskId, task })

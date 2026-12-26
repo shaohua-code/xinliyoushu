@@ -1,1 +1,12 @@
 .status-actions { justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
+/* 伙伴行通栏铺满外层卡片：删除按钮直达卡片边框，与卡片一体而非浮在卡片内 */
+.list .row-swipe { margin-left: calc(-1 * var(--inset)); margin-right: calc(-1 * var(--inset)); }
+.list .row-swipe .row-swipe-main { border-radius: 0; padding-left: var(--inset); padding-right: var(--inset); }
+.list .row-swipe .swipe-remove { border-radius: 0; }
+/* 首尾行恢复卡片圆角，与外层卡片轮廓吻合 */
+.list .row-swipe:first-child .row-swipe-main { border-top-left-radius: var(--radius); border-top-right-radius: var(--radius); }
+.list .row-swipe:first-child .swipe-remove { border-top-right-radius: var(--radius); }
+.list .row-swipe:last-child .row-swipe-main { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+.list .row-swipe:last-child .swipe-remove { border-bottom-right-radius: var(--radius); }
+/* 滑动中右缘改直角与按钮相接，置于角规则之后以覆盖首尾行圆角 */
+.list .row-swipe .row-swipe-main.is-swiped { border-top-right-radius: 0; border-bottom-right-radius: 0; }

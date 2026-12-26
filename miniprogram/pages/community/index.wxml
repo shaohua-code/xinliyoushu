@@ -11,13 +11,15 @@
   </view>
   <block wx:elif="{{people}}">
     <view class="box list" wx:if="{{partners.length}}">
-      <!-- 伙伴行左滑露出移除按钮：从共同计划中一并移除该伙伴 -->
+      <!-- 伙伴行左滑：卡片与删除按钮在同一个滑动单元内相连，从共同计划中一并移除该伙伴 -->
       <view class="row-swipe" wx:for="{{partners}}" wx:key="id">
-        <view class="swipe-remove" data-id="{{item.id}}" catchtap="removePartnerRow" aria-role="button" aria-label="移除伙伴{{item.name}}"><t-icon name="delete" size="20px"/><text>移除</text></view>
-        <!-- 静止时不输出 transform，避免真机圆角裁剪合成层留下轮廓残影 -->
-        <view class="row item row-swipe-main" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
-          <t-avatar size="40px" image="{{portraits['u'+item.id]||''}}" icon="user"/>
-          <text class="grow indent ellipsis bold">{{item.name}}</text><text class="sub indent">{{item.common}} 个共同计划</text>
+        <view class="row-swipe-unit" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
+          <view class="row item row-swipe-main {{rowSwipeId===item.id ? 'is-swiped' : ''}}">
+            <t-avatar size="40px" image="{{portraits['u'+item.id]||''}}" icon="user"/>
+            <text class="grow indent ellipsis bold">{{item.name}}</text><text class="sub indent">{{item.common}} 个共同计划</text>
+          </view>
+          <!-- 仅滑动时渲染删除按钮：静止时卡片圆角外侧会透出按钮左缘重叠的 4px 红色，形成红色残影 -->
+          <view wx:if="{{rowSwipeId===item.id}}" class="swipe-remove" data-id="{{item.id}}" catchtap="removePartnerRow" aria-role="button" aria-label="删除伙伴{{item.name}}"><t-icon name="delete" size="20px"/><text>删除</text></view>
         </view>
       </view>
     </view>

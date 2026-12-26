@@ -38,6 +38,7 @@ function createNotifyService({
   if (!pool || !appId || !appSecret || !templateId) {
     return {
       grant: async () => ({ enabled: false }),
+      assigned: async () => {},
       start() {},
       stop() {},
     }
@@ -142,6 +143,25 @@ function createNotifyService({
     for (const userId of members) await deliverOne(userId, kind, targetId, dayKey, message, openids)
   }
 
+  // 负责人变更后立即通知新负责人：复用一次性额度与日志链路，
+  // 目标 ID 追加时间戳，同一待办反复换人也不会被日志去重拦住
+  async function assigned(planId, change) {
+    const openids = await loadOpenids([change.userId])
+    const [year, month, day] = change.day.split('-')
+    await deliverOne(
+      change.userId, 'assign', change.taskId + ':' + now(), beijing(now()).date,
+      {
+        planId,
+        data: {
+          thing1: { value: clip(change.title) },
+          time6: { value: year + '年' + Number(month) + '月' + Number(day) + '日' + (change.time ? ' ' + change.time : '') },
+          thing5: { value: clip('新安排给你 · ' + change.planTitle) },
+        },
+      },
+      openids,
+    )
+  }
+
   // 每天 08:00：今天到期且未完成的待办，按计划聚合成一条提醒发给每个成员
   async function sweepMorning(date) {
     const plans = await pool.query(
@@ -242,6 +262,8 @@ function createNotifyService({
       )
       return { enabled: true }
     },
+    // 负责人变更后立即推送一条服务通知给新负责人
+    assigned,
     start() {
       if (timer) clearIntervalImpl(timer)
       timer = setIntervalImpl(() => void sweep(), 30 * 1000)

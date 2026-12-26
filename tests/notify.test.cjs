@@ -128,3 +128,57 @@ test('订阅消息符合当前微信模板字段和时间格式', async () => {
     thing5: { value: '即将开始 · 湖边露营' },
   })
 })
+
+test('负责人变更后立即通知新负责人，反复换人不去重、无额度则静默跳过', async () => {
+  const now = new Date('2025-06-23T02:00:00.000Z').getTime()
+  const bodies = []
+  let quotaLeft = 2
+  const pool = {
+    async query(query, values) {
+      if (query.includes('SELECT id, openid FROM xl_users'))
+        return { rows: [{ id: 'user-2', openid: values[0].includes('user-2') ? 'openid-2' : '' }] }
+      if (query.includes('INSERT INTO xl_notify_log')) return { rowCount: 1 }
+      // 前两次换人有额度，第三次额度用完（UPDATE 未命中任何行），应静默跳过不报错
+      if (query.includes('UPDATE xl_notify_quota SET count = count - 1')) return { rowCount: quotaLeft-- > 0 ? 1 : 0 }
+      if (query.includes('UPDATE xl_notify_log')) return { rowCount: 1 }
+      throw Error('Unexpected SQL query')
+    },
+  }
+  const notify = createNotifyService({
+    pool,
+    appId: 'app-id',
+    appSecret: 'app-secret',
+    templateId,
+    now: () => now,
+    setIntervalImpl: () => 1,
+    clearIntervalImpl() {},
+    async fetchImpl(url, options) {
+      if (String(url).includes('/cgi-bin/token'))
+        return { json: async () => ({ access_token: 'token-1' }) }
+      bodies.push(JSON.parse(options.body))
+      return { json: async () => ({ errcode: 0 }) }
+    },
+  })
+  const change = { taskId: 'task-1', userId: 'user-2', title: '去取蛋糕', day: '2025-06-23', time: '15:45', planTitle: '生日会' }
+  await notify.assigned('plan-1', change)
+  // 同一待办再次换人（目标带时间戳），日志去重不会拦截第二条通知
+  await notify.assigned('plan-1', { ...change, time: '' })
+  // 第三次换人额度已用完，静默跳过（仍然只发出两条）
+  await notify.assigned('plan-1', change)
+
+  assert.equal(bodies.length, 2)
+  assert.equal(bodies[0].page, 'pages/plan/index?id=plan-1')
+  assert.deepEqual(bodies[0].data, {
+    thing1: { value: '去取蛋糕' },
+    time6: { value: '2025年6月23日 15:45' },
+    thing5: { value: '新安排给你 · 生日会' },
+  })
+  assert.deepEqual(bodies[1].data, {
+    thing1: { value: '去取蛋糕' },
+    time6: { value: '2025年6月23日' },
+    thing5: { value: '新安排给你 · 生日会' },
+  })
+
+  const disabled = createNotifyService({ pool: {} })
+  await disabled.assigned('plan-1', change)
+})

@@ -241,13 +241,17 @@ test('发起人可同时分配负责人和修改时分，成员只能编辑自�
     taskId, task: { ...openTask, owner, time },
   })
   await denied(edit(a, c, '09:37'), /成员/)
-  await edit(a, b, '09:37')
+  const edited = await edit(a, b, '09:37')
+  // 负责人变更保存成功后携带通知信息，由路由层立即推送给新负责人
+  assert.deepEqual(edited.assigned, { taskId, userId: b, title: openTask.title, day, time: '09:37', planTitle: plan.title })
   assert.equal((await snapshot(b)).plans[0].tasks[0].time, '09:37')
   assert.equal((await get(planId)).tasks[0].owner, b)
   await write(b, 'step', planId, { taskId, index: 0, checked: true })
   await denied(edit(b, a, '20:23'), /权限/)
   await write(b, 'transfer', planId, { taskId, to: a })
-  await edit(a, -1, '23:59')
+  // 退回待认领不属于负责人变更，不触发通知
+  const open = await edit(a, -1, '23:59')
+  assert.equal(open.assigned, undefined)
   const updated = (await get(planId)).tasks[0]
   assert.equal(updated.owner, -1)
   assert.equal(updated.time, '23:59')

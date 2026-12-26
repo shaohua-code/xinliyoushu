@@ -56,9 +56,9 @@ Page({
     if (!partner || this.data.writing) return
     d.ask(
       this,
-      '移除这位伙伴？',
+      '删除这位伙伴？',
       partner.name + ' 将从你们共同的 ' + partner.common + ' 个计划中移出，TA 名下未完成的待办会退回待认领。',
-      '移除',
+      '删除',
       async () => {
         this.setData({ writing: true })
         try {

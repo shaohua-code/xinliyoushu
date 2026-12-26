@@ -333,16 +333,19 @@ page, view, text, button, input, textarea { box-sizing: border-box; }
 .task-action { display: flex; align-items: center; justify-content: center; width: 66px; background: var(--s); color: var(--c); }
 .task-action.is-danger { background: var(--danger-fill); color: var(--danger); }
 .task-swipe-main { position: relative; background: var(--paper); }
-/* 计划卡/伙伴行左滑动作层：实色红底白字删除按钮；
-   按钮内缩自带圆角浮于底层，不依赖容器圆角裁剪，避免真机直角顶角与裁剪轮廓残影 */
+/* 计划卡/伙伴行左滑：卡片与删除按钮同处一个滑动单元 flex 相连、整体位移，物理上就是一个整体 */
 .row-swipe { position: relative; overflow: hidden; margin-bottom: var(--gap); }
 .row-swipe .box { margin-bottom: 0; }
 /* 列表内的行（如伙伴）靠分隔线分组，不引入卡片间距 */
 .list .row-swipe { margin-bottom: 0; }
-.swipe-remove {
-  position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 4px; width: 120px; border-radius: 0 var(--radius) var(--radius) 0; background: var(--danger); color: #fff; font-size: var(--text-small);
-}
-.row-swipe-main { position: relative; background: var(--paper); border-radius: var(--radius); }
+/* 滑动单元始终与容器等宽，卡片按 100% 正常铺满，不因按钮是否渲染而被撑宽裁切 */
+.row-swipe-unit { position: relative; display: flex; align-items: stretch; width: 100%; }
+.row-swipe-main { flex: 1; min-width: 0; position: relative; z-index: 1; background: var(--paper); border-radius: var(--radius); }
+/* 按钮绝对定位在卡片右缘外侧：左缘 -4px 塞到卡片下层（z-index 更低）隐藏接缝，平移时随单元一起进场 */
+.swipe-remove { position: absolute; top: 0; bottom: 0; left: 100%; display: flex; align-items: center; justify-content: center; gap: 4px; width: 136px; margin-left: -4px; border-radius: 0 var(--radius) var(--radius) 0; background: var(--danger); color: #fff; font-size: var(--text-small); }
+/* 滑动中卡片右缘改直角：与按钮拼成同一张完整卡片（右端圆角由按钮提供），消除圆角接缝的割裂感 */
+.row-swipe-main.is-swiped, .row-swipe-main.is-swiped .box { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.row-swipe-main.is-swiped .box { border-right-color: transparent; }
 /* 步骤查看/认领弹层：标题行与只读步骤清单 */
 .sheet-task-title { font-size: var(--text-body); line-height: var(--leading-body); font-weight: 600; color: var(--ink); }
 .sheet-task-plan { margin-top: 2px; }

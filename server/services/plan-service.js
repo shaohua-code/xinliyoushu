@@ -276,6 +276,9 @@ async function execute(store, uid, e, now = Date.now()) {
             if (e.task.owner !== undefined && e.task.owner !== t.owner) {
               must(host, deny)
               assignTask(p, t, e.task.owner)
+              // 负责人变更：保存成功后由路由层立即给新负责人推送服务通知（待认领 -1 不通知）
+              if (t.owner !== -1)
+                result.assigned = { taskId: t.id, userId: t.owner, title: t.title, day: t.day, time: t.time, planTitle: p.title }
             }
             break
           case 'removeTask':

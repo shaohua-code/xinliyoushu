@@ -91,41 +91,44 @@
               <text class="draft-state {{item.state}}">{{item.status}}</text>
               <t-icon name="chevron-right" size="14px" color="var(--icon)"/>
             </view>
-            <view class="draft-delete" data-id="{{item.id}}" bindtap="deleteJob" aria-role="button" aria-label="删除草稿{{item.title}}">删除</view>
+            <!-- 仅滑动时渲染删除层，静止时草稿下没有任何隐藏元素 -->
+            <view wx:if="{{swipeId===item.id}}" class="draft-delete" data-id="{{item.id}}" bindtap="deleteJob" aria-role="button" aria-label="删除草稿{{item.title}}">删除</view>
           </view>
         </view>
         <xl-empty wx:else title="没有待处理草稿" desc="开始一个 AI 计划后，草稿会在这里等待你确认" action="开始安排" bind:action="ai"/>
       </block>
-      <!-- 计划卡左滑露出删除按钮：发起人删除整个计划，普通成员退出计划 -->
+      <!-- 计划卡左滑：卡片与删除按钮在同一个滑动单元内 flex 相连、整体位移，物理上是一个整体 -->
       <view wx:for="{{plans}}" wx:key="id" class="row-swipe">
-        <view class="swipe-remove" data-id="{{item.id}}" catchtap="removePlanRow" aria-role="button" aria-label="删除计划{{item.title}}"><t-icon name="delete" size="20px"/><text>删除</text></view>
-        <!-- 静止时不输出 transform，避免真机圆角裁剪合成层留下轮廓残影 -->
-        <view class="row-swipe-main" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
-          <view class="box plan-card" bindtap="plan" hover-class="tap" data-id="{{item.id}}" aria-role="button">
-            <view class="row">
-              <!-- 封面缺失时用主题色占位块，避免列表出现空白裂图位 -->
-              <image wx:if="{{item.cover}}" class="cover" src="{{item.cover}}" mode="aspectFill" aria-hidden="{{true}}"/>
-              <view wx:else class="cover cover-fallback" aria-hidden="{{true}}"><t-icon name="flag" size="24px"/></view>
-              <view class="grow indent">
-                <view class="row">
-                  <text class="grow ellipsis plan-title">{{item.title}}</text>
-                  <t-icon name="chevron-right" size="15px" color="var(--icon)"/>
+        <view class="row-swipe-unit" style="{{rowSwipeId===item.id ? 'transform:translateX(' + rowSwipeOffset + 'px)' : ''}}" data-id="{{item.id}}" bindtouchstart="rowSwipeStart" bindtouchmove="rowSwipeMove" bindtouchend="rowSwipeEnd" bindtouchcancel="closeRowSwipe">
+          <view class="row-swipe-main {{rowSwipeId===item.id ? 'is-swiped' : ''}}">
+            <view class="box plan-card" bindtap="plan" hover-class="tap" data-id="{{item.id}}" aria-role="button">
+              <view class="row">
+                <!-- 封面缺失时用主题色占位块，避免列表出现空白裂图位 -->
+                <image wx:if="{{item.cover}}" class="cover" src="{{item.cover}}" mode="aspectFill" aria-hidden="{{true}}"/>
+                <view wx:else class="cover cover-fallback" aria-hidden="{{true}}"><t-icon name="flag" size="24px"/></view>
+                <view class="grow indent">
+                  <view class="row">
+                    <text class="grow ellipsis plan-title">{{item.title}}</text>
+                    <t-icon name="chevron-right" size="15px" color="var(--icon)"/>
+                  </view>
+                  <view class="sub tight ellipsis">{{item.day}}{{item.preparation?' · '+item.preparation:''}}</view>
                 </view>
-                <view class="sub tight ellipsis">{{item.day}}{{item.preparation?' · '+item.preparation:''}}</view>
               </view>
-            </view>
-            <!-- 底部行：进度条占满、数字比例紧跟其后，成员靠右；无待办时不显示 -->
-            <view wx:if="{{item.count || item.members.length>1}}" class="row progress-line">
-              <block wx:if="{{item.count}}">
-                <view class="track grow"><view class="fill {{filter?'complete':''}}" style="width:{{item.progress}}%"/></view>
-                <text class="progress-num">{{item.done}}/{{item.count}}</text>
-              </block>
-              <view class="row members-tail" wx:if="{{item.members.length>1}}">
-                <t-avatar-group size="20px" max="{{3}}"><t-avatar wx:for="{{item.members}}" wx:for-item="u" wx:key="id" image="{{portraits['u'+u.id]||''}}" icon="user" alt="{{u.name}}"/></t-avatar-group>
-                <text class="indent">{{item.members.length}} 人参与</text>
+              <!-- 底部行：进度条占满、数字比例紧跟其后，成员靠右；无待办时不显示 -->
+              <view wx:if="{{item.count || item.members.length>1}}" class="row progress-line">
+                <block wx:if="{{item.count}}">
+                  <view class="track grow"><view class="fill {{filter?'complete':''}}" style="width:{{item.progress}}%"/></view>
+                  <text class="progress-num">{{item.done}}/{{item.count}}</text>
+                </block>
+                <view class="row members-tail" wx:if="{{item.members.length>1}}">
+                  <t-avatar-group size="20px" max="{{3}}"><t-avatar wx:for="{{item.members}}" wx:for-item="u" wx:key="id" image="{{portraits['u'+u.id]||''}}" icon="user" alt="{{u.name}}"/></t-avatar-group>
+                  <text class="indent">{{item.members.length}} 人参与</text>
+                </view>
               </view>
             </view>
           </view>
+          <!-- 仅滑动时渲染删除按钮：静止时卡片圆角外侧会透出按钮左缘重叠的 4px 红色，形成红色残影 -->
+          <view wx:if="{{rowSwipeId===item.id}}" class="swipe-remove" data-id="{{item.id}}" catchtap="removePlanRow" aria-role="button" aria-label="删除计划{{item.title}}"><t-icon name="delete" size="20px"/><text>删除</text></view>
         </view>
       </view>
       <view wx:if="{{filter!==2 && !plans.length}}" class="box">

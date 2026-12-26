@@ -61,6 +61,13 @@ function createDataRouter({ store, session, generatePlan, conversation, transcri
         data = await notify.grant(userId)
       } else {
         data = await execute(store, userId, input)
+        // 负责人变更保存成功后，立即给新负责人推送服务通知；
+        // 自己改给自己、或推送失败都不影响本次保存的响应
+        if (data.assigned) {
+          const change = data.assigned
+          delete data.assigned
+          if (change.userId !== userId) notify.assigned(input.planId, change).catch((error) => console.error('notify assign failed', error.message))
+        }
         if (input.action === 'snapshot' && conversation.list) data.conversations = await conversation.list(userId)
       }
       res.json({ ok: true, data })

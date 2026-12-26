@@ -290,6 +290,45 @@ test('双设备模拟，TDesign 分享卡 → 好友补资料 → 申请 → 消
   assert.equal(task.data.row.time, '16:47')
   assert.equal(task.data.row.checked, 1)
 })
+test('首页点负责人换人走 editTask：steps 传字符串数组，完成状态保留不报输入错误', async () => {
+  const connect = service(),
+    a = device(connect('first')),
+    b = device(connect('second'))
+  await a.d.mutate('profile', { name: '小圆' })
+  await b.d.mutate('profile', { name: '阿明' })
+  const day = a.d.day()
+  const { planId } = await a.d.mutate('create', {
+    plan: {
+      title: '周六去露营',
+      kind: 'camp',
+      day,
+      tasks: [{ title: '搭帐篷', steps: ['清点地钉', '选好位置'], day, time: '14:30' }],
+    },
+  })
+  const { code, inviteId } = await a.d.mutate('invite', { planId })
+  await b.d.call('apply', { planId, code })
+  await a.d.sync()
+  await a.d.mutate('review', { planId, inviteId, ok: true })
+  const taskId = a.d.plans()[0].tasks[0].id
+  // 先勾掉一个步骤，换负责人后完成状态应原样保留
+  await a.d.mutate('step', { planId, taskId, index: 0, checked: true })
+  const home = a.page('home')
+  home.onLoad({})
+  home.ownerTap(touch({ id: taskId }))
+  assert.equal(home.data.sheet.type, 'owner')
+  await home.claimSheet(touch({ id: b.d.me() }))
+  assert.deepEqual(home.data.sheet, null)
+  assert.deepEqual(a.toasts, ['已分配给 阿明'])
+  const updated = a.d.plans()[0].tasks[0]
+  assert.equal(updated.owner, b.d.me())
+  assert.deepEqual(
+    updated.steps.map((s) => ({ text: s.text, done: s.done })),
+    [
+      { text: '清点地钉', done: true },
+      { text: '选好位置', done: false },
+    ],
+  )
+})
 test('语音填入已有文字后面，取消和离开页面都不会提交录音或生成计划', async () => {
   const account = service()('voice-input')
   const handlers = {}
