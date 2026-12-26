@@ -170,6 +170,7 @@
   </view>
   <t-dialog visible="{{!!question}}" title="{{question.title}}" content="{{question.content}}" confirm-btn="{{question.confirmText}}" cancel-btn="取消" bind:confirm="acceptQuestion" bind:cancel="dismissQuestion"/>
   <template is="quickTask" data="{{quick,writing,accent}}"/>
+  <template is="taskSheet" data="{{sheet,writing,accent,portraits}}"/>
   <t-popup visible="{{!!panel}}" placement="bottom" close-btn bind:visible-change="closePanel">
     <view class="popup" wx:if="{{panel==='theme'}}">
       <view class="title">主题颜色</view>

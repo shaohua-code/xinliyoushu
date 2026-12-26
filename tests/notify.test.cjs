@@ -62,7 +62,7 @@ test('未配置服务通知时安全关闭，不阻止后端创建应用', async
   }
 })
 
-test('订阅消息使用真实小程序页面路径、正式环境和正确的 time2 格式', async () => {
+test('订阅消息符合当前微信模板字段和时间格式', async () => {
   let now = new Date('2025-06-23T00:00:00.000Z').getTime()
   let tick
   const sql = []
@@ -101,7 +101,10 @@ test('订阅消息使用真实小程序页面路径、正式环境和正确的 t
     },
   })
   notify.start()
-  const flush = () => new Promise((resolve) => setImmediate(resolve))
+  // 多轮 setImmediate 确保整条异步发送链全部落定，避免偶发漏计发送条数
+  const flush = async () => {
+    for (let i = 0; i < 4; i++) await new Promise((resolve) => setImmediate(resolve))
+  }
   tick()
   await flush()
   now += 30 * 60 * 1000
@@ -115,9 +118,13 @@ test('订阅消息使用真实小程序页面路径、正式环境和正确的 t
   assert.equal(bodies[0].miniprogram_state, 'formal')
   assert.deepEqual(bodies[0].data, {
     thing1: { value: '湖边露营' },
-    time2: { value: '08:00' },
-    thing3: { value: '6月23日 · 共2项' },
+    time6: { value: '2025年6月23日 08:00' },
+    thing5: { value: '6月23日 · 共2项' },
   })
   assert.equal(bodies[1].page, 'pages/plan/index?id=plan-1')
-  assert.equal(bodies[1].data.time2.value, '09:30')
+  assert.deepEqual(bodies[1].data, {
+    thing1: { value: '确认营地' },
+    time6: { value: '2025年6月23日 09:30' },
+    thing5: { value: '即将开始 · 湖边露营' },
+  })
 })

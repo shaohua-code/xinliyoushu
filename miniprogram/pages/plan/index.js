@@ -1,6 +1,7 @@
 const d = require('../../lib/data')
 const quickTask = require('../../lib/quick')
 const rowSwipe = require('../../lib/rowswipe')
+const taskSheet = require('../../lib/task-sheet')
 const shareImage = '/assets/hero.png'
 const expiry = (n) => {
   const t = new Date(n)
@@ -19,6 +20,7 @@ Page({
   ...d.dialog,
   ...quickTask,
   ...rowSwipe,
+  ...taskSheet,
   data: { portraits: {}, popup: false, metaText: '', partners: [], ...d.defaultColors },
   onLoad(o) {
     this.id = o.id

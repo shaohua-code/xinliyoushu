@@ -1,5 +1,6 @@
 const d = require('../../lib/data')
 const rowSwipe = require('../../lib/rowswipe')
+const taskSheet = require('../../lib/task-sheet')
 const quickTask = require('../../lib/quick')
 // Anchor at local noon so week boundaries survive clock and year changes.
 function weekOf(value, scheduled) {
@@ -29,6 +30,7 @@ Page({
   ...d.dialog,
   ...quickTask,
   ...rowSwipe,
+  ...taskSheet,
   data: {
     portraits: {},
     panel: '',

@@ -132,6 +132,10 @@ function device(main, cache = new Map(), { platform = 'ios', local = false, clou
   const rowSwipe = {}
   vm.runInNewContext(read('miniprogram/lib/rowswipe.js'), { ...common, module: rowSwipe, require: () => d })
   modules['../../lib/rowswipe'] = rowSwipe.exports
+  // 步骤查看/待认领弹层 mixin 同样通过沙箱 require 加载
+  const taskSheet = {}
+  vm.runInNewContext(read('miniprogram/lib/task-sheet.js'), { ...common, module: taskSheet, require: () => d })
+  modules['../../lib/task-sheet'] = taskSheet.exports
   const voice = {}
   vm.runInNewContext(read('miniprogram/lib/voice.js'), { wx, module: voice })
   modules['../../lib/voice'] = voice.exports
@@ -271,10 +275,14 @@ test('双设备模拟，TDesign 分享卡 → 好友补资料 → 申请 → 消
   const hostTask = a.page('task')
   hostTask.onLoad({ id: task.data.row.id })
   await hostTask.onShow()
-  hostTask.assign()
-  assert.equal(hostTask.data.choosingOwner, true)
-  hostTask.chooseOwner(touch({ id: b.d.me() }))
-  assert.equal(hostTask.data.ownerLabel, '阿明')
+  // 详情页直接打开责任分配弹层，选择成员即保存
+  hostTask.openAssign()
+  assert.equal(hostTask.data.pickingOwner, true)
+  await hostTask.chooseAssign(touch({ id: b.d.me() }))
+  assert.equal(hostTask.data.pickingOwner, false)
+  await task.onShow()
+  assert.equal(task.data.row.who, '阿明')
+  hostTask.edit()
   hostTask.input(touch({ key: 'time' }, { value: '16:47' }))
   await hostTask.save()
   await task.onShow()
@@ -709,15 +717,13 @@ test('大量重复头像不会随着待办数量被重复放入页面数据，�
   assert(Math.max(...a.sizes) < 200000)
 })
 
-test('手动选计划日期，新待办沿用日期，删除前可取消并且不会重复提交', async () => {
+test('计划选定日期被新待办沿用，删除前可取消且不会重复提交', async () => {
   const a = device(service()('owner'))
-  const home = a.page('home')
-  home.onLoad({})
-  await home.onShow()
-  home.newPlanForm()
-  home.updateName({ detail: { value: '一起准备晚饭' } })
-  home.updateDate({ detail: { value: a.d.day(3) } })
-  await Promise.all([home.createPlan(), home.createPlan()])
+  // 首页不再有手动建计划表单，直接以选定日期创建计划
+  const day = a.d.day(3)
+  await a.d.mutate('create', {
+    plan: { title: '一起准备晚饭', kind: 'party', day, tasks: [] },
+  })
   assert.equal(a.d.plans().length, 1)
   const plan = a.d.plans()[0],
     add = a.page('task')
@@ -726,7 +732,9 @@ test('手动选计划日期，新待办沿用日期，删除前可取消并且�
   assert.equal(add.data.form.day, a.d.day(3))
   add.input(touch({ key: 'title' }, { value: '买菜' }))
   add.input(touch({ key: 'time' }, { value: '16:00' }))
-  await add.save()
+  // 连续触发保存只落一条待办，不会重复提交
+  await Promise.all([add.save(), add.save()])
+  assert.equal(a.d.plans()[0].tasks.length, 1)
   const item = a.page('task')
   item.onLoad({ id: a.d.plans()[0].tasks[0].id })
   await item.onShow()
@@ -813,8 +821,6 @@ test('周视图跨年、日期点选与新建入口使用同一天', async () =>
   task.onLoad({ day: '2027-01-01' })
   await task.onShow()
   assert.equal(task.data.form.day, '2027-01-01')
-  home.newPlanForm()
-  assert.equal(home.data.planDate, '2027-01-01')
   home.expandDone()
   assert.equal(home.data.expanded, true)
   home.chooseDay(touch({day: '2027-01-02'}))
@@ -842,9 +848,10 @@ test('首页横滑跨年切周，纵向滚动和短滑不切周，点箭头或�
   home.closeQuick()
   swipe(166, 99)
   assert.equal(home.data.date, '2026-12-28')
-  home.shiftWeek(touch({ d: '7' }))
+  // 箭头翻周与滑动共用 moveWeek
+  home.moveWeek(7)
   assert.equal(home.data.date, '2027-01-04')
-  home.backToday()
+  home.chooseDay(touch({ day: a.d.day() }))
   assert.equal(home.data.date, a.d.day())
   home.setData({ today: a.d.day(-1), date: a.d.day(-1) })
   await home.onShow()
@@ -880,7 +887,7 @@ test('首页撤销只恢复最后完成的待办，重复点击、更新及切�
   await home.check(first)
   home.chooseDay(touch({ day: a.d.day(1) }))
   assert.equal(home.data.undo, null)
-  home.backToday()
+  home.chooseDay(touch({ day }))
   const saving = home.check(second)
   home.onHide()
   await saving
@@ -941,7 +948,7 @@ test('旧主题序号 0 可恢复，六套主题色与白底、浅底及页面�
 })
 
 
-test('常规文字为 11–15px，分区标题 18px，核心标题 26px 仅三处，56px 仅首页大日期', () => {
+test('常规文字为 11–15px，分区与核心标题统一 16px', () => {
   const routes = JSON.parse(read('miniprogram/app.json')).pages
   const appStyles = read('miniprogram/app.wxss')
   const titles = {
@@ -949,12 +956,12 @@ test('常规文字为 11–15px，分区标题 18px，核心标题 26px 仅三�
     'pages/task/index': '{{row.title}}',
     'pages/join/index': '{{preview.title}}',
   }
-  assert.deepEqual(Object.fromEntries(Array.from(appStyles.matchAll(/--text-(caption|small|body|section|display|date): (\d+)px;/g), ([, role, size]) => [role, Number(size)])), {
-    caption: 11, small: 13, body: 15, section: 18, display: 26, date: 56,
+  assert.deepEqual(Object.fromEntries(Array.from(appStyles.matchAll(/--text-(caption|small|body|section|display): (\d+)px;/g), ([, role, size]) => [role, Number(size)])), {
+    caption: 11, small: 13, body: 15, section: 16, display: 16,
   })
   assert.match(appStyles, /\.focus-title \{ font-size: var\(--text-display\); line-height: var\(--leading-display\)/)
   assert.match(appStyles, /--td-button-primary-color: var\(--paper\);\s*--td-button-primary-text-color: var\(--c\);/)
-  assert.match(read('miniprogram/pages/home/index.wxss'), /\.date-big \{ font-size: var\(--text-date\)/)
+  assert.match(read('miniprogram/pages/home/index.wxss'), /\.date-title \{ font-size: 16px/)
   for (const path of [...routes, 'components/tasks', 'components/when/index']) {
     const markup = read('miniprogram/' + path + '.wxml')
     assert.equal((markup.match(/focus-title/g) || []).length, titles[path] ? 1 : 0, path)
@@ -1149,11 +1156,13 @@ test('三栏导航、消息与伙伴入口、主题和空状态示例', async ()
   await home.onShow()
   assert.deepEqual(clone(home.data.names), ['今天', '计划', '我的'])
   assert.deepEqual(clone(home.data.filters), ['进行中', '已完成', '待处理'])
-  home.example(touch({ i: 3 }))
-  assert.equal(a.nav.at(-1), '/pages/ai/index?example=3')
+  // 示例入口已挪到 AI 页，首页加号直接跳转
+  home.ai(touch({}))
+  assert.equal(a.nav.at(-1), '/pages/ai/index?id=')
   const ai = a.page('ai')
-  ai.onLoad({ example: '3' })
+  ai.onLoad({})
   await ai.onShow()
+  ai.example(touch({ i: 3 }))
   assert.match(ai.data.text, /春游/)
   assert.equal(a.d.jobs().length, 0)
   home.goTab({ detail: { value: 'me' } })

@@ -163,10 +163,10 @@ function createNotifyService({
         {
           planId: plan.id,
           data: {
-            // 订阅模板字段：thing1 待办内容、time2 时间、thing3 提醒说明。
+            // 订阅模板字段：thing1 事件名、time6 时间、thing5 备注。
             thing1: { value: clip(plan.title) },
-            time2: { value: '08:00' },
-            thing3: { value: clip(Number(month) + '月' + Number(day) + '日 · 共' + plan.total + '项') },
+            time6: { value: year + '年' + Number(month) + '月' + Number(day) + '日 08:00' },
+            thing5: { value: clip(Number(month) + '月' + Number(day) + '日 · 共' + plan.total + '项') },
           },
         },
         openids,
@@ -185,6 +185,7 @@ function createNotifyService({
        WHERE task.task_day = $1::date AND NOT task.is_done AND task.task_time <> ''`,
       [bj.date],
     )
+    const [year, month, day] = bj.date.split('-')
     for (const task of tasks.rows) {
       const [hour, minute] = task.task_time.split(':').map(Number)
       if (!Number.isFinite(hour) || !Number.isFinite(minute)) continue
@@ -199,8 +200,8 @@ function createNotifyService({
           planId: task.plan_id,
           data: {
             thing1: { value: clip(task.title) },
-            time2: { value: task.task_time },
-            thing3: { value: clip(overdue ? '已到时间，记得完成' : '即将到期 · ' + task.plan_title) },
+            time6: { value: year + '年' + Number(month) + '月' + Number(day) + '日 ' + task.task_time },
+            thing5: { value: clip(overdue ? '已到时间，记得完成' : '即将开始 · ' + task.plan_title) },
           },
         },
         openids,

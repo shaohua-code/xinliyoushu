@@ -36,9 +36,11 @@
             </view>
             <view wx:if="{{item.plan || item.stepCount || item.shared}}" class="row sub tight task-meta">
               <text wx:if="{{item.plan}}" class="ellipsis">{{item.plan}}</text>
-              <view wx:if="{{item.stepCount}}" class="row step-total"><t-icon name="task" size="14px"/>{{item.checked}}/{{item.stepCount}}</view>
-              <text wx:if="{{!item.done && (item.receiver || item.waiting || (item.shared && item.owner === -1))}}" class="tag">{{item.receiver ? '待你接手' : item.waiting ? '转办中' : '待认领'}}</text>
-              <view wx:elif="{{item.shared && item.owner !== -1}}" class="row assignee"><t-icon name="user" size="14px"/><text class="who ellipsis">{{item.owner===me ? '我' : item.who}}</text></view>
+              <!-- 点击步骤进度 chip：底部弹出步骤清单快速查看，不用进详情页 -->
+              <view wx:if="{{item.stepCount}}" class="row step-total" catchtap="stepTap" data-id="{{item.id}}" hover-class="tap" aria-role="button" aria-label="查看{{item.stepCount}}个步骤"><t-icon name="task" size="14px"/>{{item.checked}}/{{item.stepCount}}</view>
+              <text wx:if="{{!item.done && (item.receiver || item.waiting || (item.shared && item.owner === -1))}}" class="tag" data-id="{{item.id}}" catchtap="claimTap" hover-class="tap" aria-role="button" aria-label="查看认领">{{item.receiver ? '待你接手' : item.waiting ? '转办中' : '待认领'}}</text>
+              <!-- 点击负责人：发起人可弹出成员列表换人 -->
+              <view wx:elif="{{item.shared && item.owner !== -1}}" class="row assignee" data-id="{{item.id}}" catchtap="ownerTap" hover-class="tap" aria-role="button" aria-label="更换负责人"><t-icon name="user" size="14px"/><text class="who ellipsis">{{item.owner===me ? '我' : item.who}}</text></view>
             </view>
           </view>
           <block wx:else>
@@ -47,7 +49,7 @@
               <view class="sub tight ellipsis">{{item.done ? item.due : item.time}}<block wx:if="{{item.stepCount}}"> · {{item.checked}}/{{item.stepCount}} 步</block></view>
             </view>
             <t-icon wx:if="{{item.done}}" name="chevron-right" size="16px" color="var(--icon)"/>
-            <text wx:elif="{{item.receiver || item.waiting || (item.shared && item.owner === -1)}}" class="tag indent">{{item.receiver ? '待你接手' : item.waiting ? '转办中' : '待认领'}}</text>
+            <text wx:elif="{{item.receiver || item.waiting || (item.shared && item.owner === -1)}}" class="tag indent" data-id="{{item.id}}" catchtap="claimTap" hover-class="tap" aria-role="button" aria-label="查看认领">{{item.receiver ? '待你接手' : item.waiting ? '转办中' : '待认领'}}</text>
             <view wx:elif="{{item.shared}}" class="indent sub ellipsis" style="max-width: 4em">{{item.owner===me ? '我' : item.who}}</view>
           </block>
         </view>
@@ -114,6 +116,34 @@
           </view>
           <t-icon wx:if="{{quick.planId===item.id}}" name="check" size="18px" color="var(--c)"/>
         </view>
+      </view>
+    </view>
+  </t-popup>
+</template>
+
+<template name="taskSheet">
+  <!-- 步骤查看 / 待认领共用底部弹层：由步骤 chip 或「待认领」标签唤起 -->
+  <t-popup visible="{{!!sheet}}" placement="bottom" close-btn bind:visible-change="closeSheet">
+    <view class="popup editor-sheet" wx:if="{{sheet}}">
+      <view class="title">{{sheet.type === 'steps' ? '待办步骤' : sheet.type === 'owner' ? '更换负责人' : '认领待办'}}</view>
+      <view class="sheet-body">
+        <view class="sheet-task-title">{{sheet.title}}</view>
+        <view wx:if="{{sheet.planName}}" class="sub tight sheet-task-plan">{{sheet.planName}}</view>
+        <!-- 步骤清单：只读展示完成态，勾选仍到详情页操作 -->
+        <block wx:if="{{sheet.type === 'steps'}}">
+          <view class="sheet-step" wx:for="{{sheet.steps}}" wx:key="index">
+            <t-icon name="{{item.done ? 'check-circle-filled' : 'circle'}}" size="18px" color="{{item.done ? accent : 'var(--icon)'}}"/>
+            <text class="grow indent {{item.done ? 'sheet-step-done' : ''}}">{{item.text}}</text>
+          </view>
+        </block>
+        <!-- 认领/换人成员列表：与详情页「分配负责人」同构，当前负责人高亮，点击成员行即生效 -->
+        <block wx:else>
+          <view class="row sheet-member {{sheet.owner === item.id ? 'is-current' : ''}} {{item.disabled ? 'is-disabled' : ''}}" wx:for="{{sheet.members}}" wx:key="id" data-id="{{item.id}}" bindtap="claimSheet" hover-class="{{item.disabled ? '' : 'tap'}}" aria-role="button" aria-label="{{item.name}}">
+            <t-avatar image="{{portraits['u'+item.id]||''}}" icon="{{item.id === -1 ? 'user-add' : 'user'}}" size="32px"/>
+            <text class="indent grow ellipsis">{{item.name}}</text>
+            <t-icon wx:if="{{sheet.owner === item.id}}" name="check" size="18px" color="var(--c)"/>
+          </view>
+        </block>
       </view>
     </view>
   </t-popup>

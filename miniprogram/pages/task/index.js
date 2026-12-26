@@ -240,7 +240,8 @@ Page({
 
   // 详情页直接改责任：选择即保存
   chooseAssign(e) {
-    const id = Number(e.currentTarget.dataset.id)
+    // 成员 id 是字符串 uid，不能转数字，否则指派给真实成员会因 NaN 静默失败
+    const id = e.currentTarget.dataset.id
     const t = this.t
     if (this.data.busy || !t || !d.editable(this.p, t)) return
     if (!this.data.owners.some((p) => p.id === id) || id === t.owner) return this.setData({ pickingOwner: false })

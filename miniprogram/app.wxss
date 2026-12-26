@@ -340,6 +340,16 @@ page, view, text, button, input, textarea { box-sizing: border-box; }
 /* 列表内的行（如伙伴）靠分隔线分组，不引入卡片间距 */
 .list .row-swipe { margin-bottom: 0; }
 .swipe-remove {
-  position: absolute; top: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; width: 120px; border-radius: 12px; background: var(--danger); color: #fff; font-size: var(--text-small);
+  position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 4px; width: 120px; border-radius: 0 var(--radius) var(--radius) 0; background: var(--danger); color: #fff; font-size: var(--text-small);
 }
-.row-swipe-main { position: relative; background: var(--paper); }
+.row-swipe-main { position: relative; background: var(--paper); border-radius: var(--radius); }
+/* 步骤查看/认领弹层：标题行与只读步骤清单 */
+.sheet-task-title { font-size: var(--text-body); line-height: var(--leading-body); font-weight: 600; color: var(--ink); }
+.sheet-task-plan { margin-top: 2px; }
+.sheet-step { display: flex; align-items: center; padding: var(--space-2) 0; font-size: var(--text-body); line-height: var(--leading-body); color: var(--ink); }
+.sheet-step-done { color: var(--muted); text-decoration: line-through; }
+.sheet-claim-hint { padding: var(--space-2) 0 var(--space-3); font-size: var(--text-small); line-height: var(--leading-body); color: var(--muted); }
+/* 认领/分配成员行：对齐详情页负责人弹层观感，当前负责人行浅底高亮 */
+.sheet-member { padding: 12px var(--space-2); margin: var(--space-1) 0; border-radius: 12px; }
+.sheet-member.is-current { background: var(--s); }
+.sheet-member.is-disabled { opacity: 0.45; }
