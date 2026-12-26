@@ -130,6 +130,9 @@ function login(force = false) {
   loggingIn = authenticate(force).finally(() => { loggingIn = null })
   return loggingIn
 }
+// 订阅消息需要微信 openid。用户已有缓存会话时，订阅授权后刷新一次登录，
+// 让服务端补齐 openid，不改变当前页面的业务登录状态。
+const refreshSession = () => login(true)
 async function authenticate(force) {
   backend.initialize()
   if (conf.local) {
@@ -137,6 +140,7 @@ async function authenticate(force) {
     if (platform && platform !== 'devtools')
       throw Error('手机需连接局域网联调后端或线上后端，请联系发起人')
   }
+  if (force) token = ''
   if (!force && !token) {
     try {
       token = wx.getStorageSync(authKey()) || ''
@@ -729,6 +733,7 @@ module.exports = {
   publish,
   ready,
   call,
+  refreshSession,
   mutate,
   sync,
   saveProfile,

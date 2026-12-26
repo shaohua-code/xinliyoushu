@@ -24,8 +24,9 @@ async function grant(accepted) {
     return false
   }
   // Import lazily to avoid the data.js -> notify.js cycle.
-  const { call } = require('./data')
+  const { call, refreshSession } = require('./data')
   try {
+    if (refreshSession) await refreshSession()
     await call('grantNotify', {})
     return true
   } catch {

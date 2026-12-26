@@ -11,7 +11,13 @@ function createAuthRouter({ loginWechatCode, session, localUserId = '', saveOpen
         return res.status(400).json({ ok: false, message: '登录凭证无效' })
       const { userId, openid } = await loginWechatCode(req.body.code)
       // 保存 openid 供订阅消息（到期提醒）发送使用，失败不阻塞登录
-      if (openid && saveOpenid) await saveOpenid(userId, openid).catch(() => {})
+      if (openid && saveOpenid) {
+        try {
+          await saveOpenid(userId, openid)
+        } catch (saveError) {
+          console.error('wechat openid save failed', saveError)
+        }
+      }
       res.json({ ok: true, token: session.issue(userId) })
     } catch (error) {
       console.error('wechat login failed', error)

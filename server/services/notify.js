@@ -95,7 +95,10 @@ function createNotifyService({
     const claimed = await pool.query(
       `INSERT INTO xl_notify_log (user_id, kind, target_id, day_key, status, sent_at)
        VALUES ($1, $2, $3, $4, 'pending', $5)
-       ON CONFLICT (user_id, kind, target_id, day_key) DO NOTHING`,
+       ON CONFLICT (user_id, kind, target_id, day_key) DO UPDATE
+       SET status = 'pending', sent_at = EXCLUDED.sent_at
+       WHERE xl_notify_log.status IN ('noopenid', 'quota')
+       RETURNING user_id`,
       [userId, kind, targetId, dayKey, now()],
     )
     if (!claimed.rowCount) return
