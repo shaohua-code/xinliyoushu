@@ -341,8 +341,9 @@ page, view, text, button, input, textarea { box-sizing: border-box; }
 /* 滑动单元始终与容器等宽，卡片按 100% 正常铺满，不因按钮是否渲染而被撑宽裁切 */
 .row-swipe-unit { position: relative; display: flex; align-items: stretch; width: 100%; }
 .row-swipe-main { flex: 1; min-width: 0; position: relative; z-index: 1; background: var(--paper); border-radius: var(--radius); }
-/* 按钮绝对定位在卡片右缘外侧：左缘 -4px 塞到卡片下层（z-index 更低）隐藏接缝，平移时随单元一起进场 */
-.swipe-remove { position: absolute; top: 0; bottom: 0; left: 100%; display: flex; align-items: center; justify-content: center; gap: 4px; width: 136px; margin-left: -4px; border-radius: 0 var(--radius) var(--radius) 0; background: var(--danger); color: #fff; font-size: var(--text-small); }
+/* 按钮绝对定位在卡片右缘外侧，宽度与手势行程 132 对齐、不再向左重叠：
+   卡片反锯齿的上下边缘不会透出红色小块，滑动到位后与卡片右缘齐平无缝 */
+.swipe-remove { position: absolute; top: 0; bottom: 0; left: 100%; display: flex; align-items: center; justify-content: center; gap: 4px; width: 132px; border-radius: 0 var(--radius) var(--radius) 0; background: var(--danger); color: #fff; font-size: var(--text-small); }
 /* 滑动中卡片右缘改直角：与按钮拼成同一张完整卡片（右端圆角由按钮提供），消除圆角接缝的割裂感 */
 .row-swipe-main.is-swiped, .row-swipe-main.is-swiped .box { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .row-swipe-main.is-swiped .box { border-right-color: transparent; }
